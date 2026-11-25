@@ -6,15 +6,15 @@ Every race this engine has a ledger for, graded. Regenerate with `python scripts
 results in `reports/results.json`. CI regenerates it and fails if the two disagree, so
 it cannot be edited by hand and cannot go stale.*
 
-**Field forecasts, live races only** — 1,254 forecasts across 3 races, every car on every lap the
+**Field forecasts, live races only** — 1,804 forecasts across 5 races, every car on every lap the
 engine spoke, each committed before the lap it names:
 
 | metric | model | baseline | skill |
 |---|---|---|---|
-| Brier (win) | 0.0216 | 0.0207 | -4.2% |
-| Brier (top 3) | 0.0232 | 0.0399 | +41.7% |
-| Brier (points) | 0.0808 | 0.1148 | +29.7% |
-| Mean position error | 1.69 | 1.46 | — |
+| Brier (win) | 0.0242 | 0.0177 | -36.6% |
+| Brier (top 3) | 0.0386 | 0.0576 | +33.0% |
+| Brier (points) | 0.0575 | 0.0798 | +28.0% |
+| Mean position error | 1.62 | 1.39 | — |
 
 The baseline says every car finishes where it is running. Positive skill beats it. A position error
 above the baseline's means the expected positions landed further from the result than assuming
@@ -27,16 +27,18 @@ it beats the baseline; its expected positions and its pick of the winner do not.
 | 15 | Azerbaijan GP | live | 330 | worse | +36.8% | +22.5% | 1.83 vs 1.50 |
 | 18 | United States GP | live | 44 | worse | +72.6% | worse | 0.57 vs 0.32 |
 | 19 | Mexico City GP | live | 880 | +51.2% | +41.2% | +33.7% | 1.69 vs 1.50 |
+| 20 | São Paulo GP | live | 154 | worse | worse | worse | 0.88 vs 0.48 |
+| 21 | Las Vegas GP | live | 396 | -177.0% | +29.3% | worse | 1.71 vs 1.54 |
 
 **Reliability, live races pooled.** When it says 70%, does it happen seven times in ten?
 
 | P(top 3) band | n | said | happened |
 |---|---|---|---|
-| 0%–20% | 1,037 | 1.0% | 0.2% |
-| 20%–40% | 35 | 30.0% | 31.4% |
-| 40%–60% | 18 | 53.6% | 77.8% |
-| 60%–80% | 54 | 69.7% | 66.7% |
-| 80%–100% | 110 | 93.2% | 98.2% |
+| 0%–20% | 1,473 | 1.0% | 0.6% |
+| 20%–40% | 61 | 30.0% | 49.2% |
+| 40%–60% | 47 | 51.0% | 68.1% |
+| 60%–80% | 80 | 69.6% | 56.2% |
+| 80%–100% | 143 | 93.2% | 90.9% |
 
 **Pit calls against what the teams did.** A clear "stop within 3 laps" - the best stop that soon
 beating every later option and staying out by at least 0.15 places - set against whether that car
@@ -56,14 +58,10 @@ whatever the engine said, which is the number to beat.
 | 17 | Singapore GP | backtest | 17–58 of 62 | 220 | 86 | 5 | 1/5 (20%) | 3/86 (3%) |
 | 18 | United States GP | live | 46–56 of 56 | 2 | — | no lap data | no lap data | — |
 | 19 | Mexico City GP | live | 32–71 of 71 | 40 | 27 | 0 | - | 0/27 (0%) |
-| | **all live** | | | | 39 | 0 | - | 0/39 (0%) |
+| 20 | São Paulo GP | live | 57–63 of 71 | 140 | 79 | 1 | 1/1 (100%) | 46/79 (58%) |
+| 21 | Las Vegas GP | live | 33–50 of 50 | 342 | 319 | 4 | 0/4 (0%) | 0/319 (0%) |
+| | **all live** | | | | 437 | 5 | 1/5 (20%) | 46/437 (11%) |
 | | **all backtest** | | | | 419 | 17 | 2/17 (12%) | 17/419 (4%) |
-
-**No live race has produced a clear "stop soon" call yet** - all 39 clear live calls were to stay
-out. Every live call so far has been for the car in P1, the one least likely to be told to stop.
-Since November the engine also advises every other running car once that call is out, so the next
-live race is the first that can fill this. Until then the pit-call side of this engine has been
-graded only on backtests.
 
 **Latency, live races.** Packet landing to recommendation existing, against a p99 budget of 2 s:
 
@@ -73,7 +71,9 @@ graded only on backtests.
 | 15 | Azerbaijan GP | 15 | 355 ms | 933 ms | 0 |
 | 18 | United States GP | 2 | 436 ms | 436 ms | 0 |
 | 19 | Mexico City GP | 40 | 793 ms | 1164 ms | 0 |
-| | **all live** | 106 | 822 ms | 1425 ms | 0 |
+| 20 | São Paulo GP | 7 | 367 ms | 391 ms | 0 |
+| 21 | Las Vegas GP | 18 | 518 ms | 819 ms | 0 |
+| | **all live** | 131 | 689 ms | 1425 ms | 0 |
 
 - **United States GP**: the recording holds 19 of 56 laps, so its forecasts are graded against F1's
 published result and its pit calls, with no stops to set them against, are not graded.
@@ -94,3 +94,5 @@ the ledger mixes model versions and its per-race scores average across them.
 | 17 | Singapore GP | backtest | `2026-singapore-archive.txt` | a3f6038 |
 | 18 | United States GP | live | `2026-austin-race.txt` | 18e7c84 |
 | 19 | Mexico City GP | live | `2026-mexico-city-race.txt` | 830c52e |
+| 20 | São Paulo GP | live | `2026-sao-paulo-race.txt` | 6400348 |
+| 21 | Las Vegas GP | live | `2026-las-vegas-race.txt` | ad31a6c |

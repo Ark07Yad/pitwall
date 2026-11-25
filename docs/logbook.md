@@ -4,6 +4,35 @@ Running notes on what was built, what broke, and what the data taught me.
 
 ---
 
+## 2026-11-25 — Las Vegas: a complete recording, and a race decided before the engine could speak
+
+**The recording is whole.** 10.4 MB, laps 1-49 of 50 (the last lap never produces a record), the
+stream unbroken from the start to the flag; one dropped connection at lap 26 came straight back.
+The auto-arm log reports 217 minutes asleep across nine naps, and this time the power log reaches
+far enough back to say why: the first sleep, at 05:46, is `Clamshell Sleep` on battery - lid shut
+and charger out, sixteen minutes after the last call. Every nap was after the race. Austin's sleep
+was probably the same thing; São Paulo's cannot be proven, and its ledger shows what it cost:
+seven decisions, laps 57-63 of 71.
+
+**No calls until lap 33, and the refusal was right.** The pace fit refused every lap before 32:
+"tyre age and race lap cannot be told apart", a driver spread of 77 s, a fuel trend of 18 s/kg. Las
+Vegas ran in trains - by lap 28, 404 of 566 laps were within the 2 s traffic threshold of the car
+ahead, median interval 0.96 s - so a lap gave four to eight clean laps before the safety car, and
+two to four after it. The safety car (laps 16-24) took the rest, and 20 of the 21 stops: fifteen on
+lap 18. By the time the fit could separate tyre from fuel, the race's one decision had been made.
+
+**So the race the field calls were built for graded almost nothing.** 342 live calls, 319 clear on
+timing, against a base rate of 0/319 - nobody stopped again. Four said "stop within 3 laps" (Gasly
+three times, Piastri once) and none was followed. São Paulo's one clear stop call was. That is 1 of
+5 live, against an 11% base rate - five calls, which says nothing yet either way.
+
+**What this points at.** The traffic filter throws away the laps a train race is made of. Dropping
+them is right for a fit that has no term for dirty air; the fix is the term, not a looser
+threshold - a pace penalty for following inside the threshold, fitted alongside the tyre and fuel
+effects, would have kept most of those 404 laps. Not started.
+
+---
+
 ## 2026-11-04 — Passing and safety cars, measured
 
 **Two hand-set numbers sat where pit decisions are closest**: a car held behind another passed with

@@ -413,6 +413,9 @@ function renderModel(m) {
     deg +
     `<div class="kv"><span>residual σ</span><b>${m.residual.toFixed(2)}s</b></div>` +
     `<div class="kv"><span>r²</span><b>${m.r2.toFixed(3)}</b></div>` +
+    (m.dirty_air != null
+      ? `<div class="kv"><span>dirty air</span><b>+${m.dirty_air.toFixed(2)} s/lap on the gearbox · ${m.traffic_laps} laps</b></div>`
+      : "") +
     /* Why the engine is quiet, when it is quiet early in a race: until the
        stints stagger, tyre age and race lap are the same column and fuel burn
        cannot be told from tyre wear. */

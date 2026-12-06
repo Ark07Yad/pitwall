@@ -26,7 +26,7 @@ from typing import Any
 
 from pitwall.feed.base import RaceFeed
 from pitwall.feed.signalr import SignalRFeed
-from pitwall.laps import LapCollector, TrackRegime, filter_laps
+from pitwall.laps import CleanLapConfig, LapCollector, TrackRegime, filter_laps
 from pitwall.latency import LatencyLog, LatencySample
 from pitwall.ledger import Forecast, ForecastLog, PredictionLog, prediction_from
 from pitwall.models import (
@@ -163,8 +163,13 @@ class Engine:
         horizon: int = 10,
         rehearsal: bool = False,
         field_calls: bool = True,
+        dirty_air: bool = True,
     ) -> None:
         self.feed = feed
+        # Keep laps run in another car's wake and fit what the wake costs,
+        # rather than filtering every lap within 2 s of the car ahead. Off is the
+        # engine as it ran until December 2026.
+        self.dirty_air = dirty_air
         self.hazard = hazard
         self.attrition = attrition
         self.pit_loss = pit_loss
@@ -433,7 +438,9 @@ class Engine:
 
     def _compute(self, lap: int) -> Advice | None:
         state = self.state
-        clean, report = filter_laps(self.collector.laps)
+        clean, report = filter_laps(
+            self.collector.laps, CleanLapConfig(exclude_traffic=not self.dirty_air)
+        )
         self._clean_laps = len(clean)
         self._regime = report.regime
         pace: PaceFit | None = fit_pace(
@@ -441,6 +448,7 @@ class Engine:
             prior=self.degradation,
             circuit=state.circuit,
             total_laps=state.total_laps,
+            dirty_air=self.dirty_air,
         )
         self._pace = pace if (pace and pace.usable) else None
 
@@ -905,6 +913,10 @@ class Engine:
             "trend_error_limit": MAX_TREND_ERROR,
             "residual": round(pace.residual_std, 3),
             "r2": round(pace.r_squared, 3),
+            # Seconds a lap lost on the gearbox of the car ahead, this race;
+            # None when traffic laps were filtered out instead of fitted.
+            "dirty_air": round(pace.dirty_air, 3) if pace.n_traffic_laps else None,
+            "traffic_laps": pace.n_traffic_laps,
             "degradation": {
                 compound.short: round(rate, 4)
                 for compound, rate in sorted(pace.degradation.items(), key=lambda kv: -kv[1])

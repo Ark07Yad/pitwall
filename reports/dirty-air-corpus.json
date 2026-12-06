@@ -1,0 +1,150 @@
+{
+ "decision_points": 57,
+ "only_measured_usable": 5,
+ "only_filtered_usable": 2,
+ "neither_usable": 38,
+ "cars": 627,
+ "calls_changed": 125,
+ "variants": {
+  "A": {
+   "stop_soon": 72,
+   "followed": 22,
+   "base_rate": [
+    53,
+    447
+   ],
+   "position_error": 1.8345640616693246,
+   "brier_top3": 0.061745112307283356,
+   "brier_points": 0.08587755847953217
+  },
+  "C": {
+   "stop_soon": 61,
+   "followed": 18,
+   "base_rate": [
+    52,
+    448
+   ],
+   "position_error": 1.7717145135566188,
+   "brier_top3": 0.05657053207513734,
+   "brier_points": 0.08126384237107921
+  }
+ },
+ "gain": {
+  "brier_top3": {
+   "filtered_minus_measured": 0.00517458023214602,
+   "ci95": [
+    0.001652243134469695,
+    0.009457796717171714
+   ],
+   "measured_better_in": 12,
+   "races": 17
+  },
+  "brier_points": {
+   "filtered_minus_measured": 0.00461371610845295,
+   "ci95": [
+    0.0007725980963480964,
+    0.009561784969257794
+   ],
+   "measured_better_in": 12,
+   "races": 17
+  },
+  "position_error": {
+   "filtered_minus_measured": 0.06284954811270599,
+   "ci95": [
+    0.024050116550116553,
+    0.11959058671824625
+   ],
+   "measured_better_in": 11,
+   "races": 17
+  }
+ },
+ "dirty_air_by_race": {
+  "2026-austin-race.txt": [
+   0.69
+  ],
+  "2026-baku-race.txt": [
+   0.13
+  ],
+  "2026-hungary-race.txt": [
+   1.06,
+   1.11,
+   1.13,
+   1.17,
+   1.18
+  ],
+  "2026-italy-race.txt": [
+   0.36,
+   0.39,
+   0.42
+  ],
+  "2026-las-vegas-race.txt": [
+   0.27
+  ],
+  "2026-mexico-city-race.txt": [
+   0.88,
+   1.05,
+   1.2,
+   1.26
+  ],
+  "2026-netherlands-race.txt": [
+   1.93,
+   2.0,
+   2.11,
+   2.24
+  ],
+  "2026-r10-archive.txt": [
+   1.17,
+   1.25
+  ],
+  "2026-r14-archive.txt": [
+   2.28,
+   2.79,
+   2.89,
+   2.97
+  ],
+  "2026-r16-race.txt": [
+   0.38,
+   0.42,
+   0.44
+  ],
+  "2026-r3-archive.txt": [
+   0.54,
+   0.59
+  ],
+  "2026-r5-archive.txt": [
+   0.01,
+   0.06,
+   0.1,
+   0.13
+  ],
+  "2026-r6-archive.txt": [
+   3.02,
+   3.13
+  ],
+  "2026-r7-archive.txt": [
+   0.28,
+   0.29,
+   0.32,
+   0.33,
+   0.53
+  ],
+  "2026-r9-archive.txt": [
+   0.63,
+   0.65,
+   0.68,
+   0.86
+  ],
+  "2026-singapore-archive.txt": [
+   0.46,
+   0.87,
+   0.91,
+   1.0
+  ],
+  "2026-yas-marina-race.txt": [
+   0.65,
+   0.77,
+   0.81,
+   0.88
+  ]
+ }
+}

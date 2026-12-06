@@ -4,6 +4,31 @@ Running notes on what was built, what broke, and what the data taught me.
 
 ---
 
+## 2026-12-06 (evening) — Dirty air, fitted rather than filtered; and a correction
+
+**The 25 November entry was wrong about what this would buy.** It said the traffic filter threw
+away the laps a train race is made of, and that a dirty-air term "would have kept most of those 404
+laps" - implying Las Vegas would have spoken earlier. It keeps the laps. It does not open the race:
+with the term, Las Vegas is usable from lap 28 rather than 32, and across 18 recordings the fit is
+usable on 531 of 956 race laps against 509. What silences the first stint is that fuel and tyre
+wear are one column until the field staggers its stops, and laps in traffic are first-stint laps
+like any other.
+
+**What the wake costs, measured first.** Against fits on clean-air laps, residuals of the dropped
+laps by gap: +0.55 s under half a second, +0.17 s from 0.5 to 1.0, nothing from 1.0 to 2.0. Two
+thirds of what the 2 s filter threw away was clean air. The term is a ramp to zero at one second,
+fitted per race: +0.01 at one 2026 race, +0.3 at Las Vegas, +0.9 at Abu Dhabi, +2 at Zandvoort, +3
+at Monaco. A negative coefficient - faster in a wake - is refit away, as a negative cliff is.
+
+**Where it earns its place is the forecast.** `scripts/dirty_air_corpus.py`, paired on the same
+states and seed: top-3 Brier 0.0617 to 0.0566, points 0.0859 to 0.0813, position error 1.83 to
+1.77, better in 12 of 17 races, each interval clear of zero when resampled by race. 125 of 627 calls
+changed; decisive "stop soon" calls went from 22 of 72 followed to 18 of 61, which at these counts
+is no change. Switched on in the engine, `strategy` and `backtest`; `--no-dirty-air` is the old
+behaviour.
+
+---
+
 ## 2026-12-06 — Abu Dhabi: the first live race that grades the pit calls, and Qatar lost to a shut lid
 
 **Qatar is gone.** The auto-arm job logged "THE LID IS CLOSED" at 13:08 and again at 15:44; the Mac

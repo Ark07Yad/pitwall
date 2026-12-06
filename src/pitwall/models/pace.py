@@ -260,6 +260,33 @@ MIN_AGE_SPAN_FOR_CLIFF = 12
 # Curvature above this is not a tyre. At 0.01 a thirty-lap stint would already
 # have lost nine seconds to the quadratic term alone.
 MAX_CURVATURE = 0.01
+# Dirty air, measured. Against fits of 21 full 2026 races on clean-air laps, a
+# lap run behind another car lost, at the median:
+#
+#     gap to the car ahead    laps     lost
+#     under 0.5 s            1,289    +0.55 s
+#     0.5-1.0 s              2,737    +0.17 s
+#     1.0-1.5 s              1,875     0.00 s
+#     1.5-2.0 s              1,345    -0.03 s
+#
+# so the loss lives inside a second and grows as the gap closes. The term is a
+# ramp, `max(0, 1 - gap / DIRTY_AIR_RANGE)`, and its coefficient - the time lost
+# right on the gearbox - is fitted per race, because how much a train costs is a
+# property of the circuit: three times as much at Monaco as at Mexico City.
+DIRTY_AIR_RANGE = 1.0
+# More than this a lap, at zero gap, is not aero - it is a fit that has found
+# something else in the traffic laps.
+MAX_DIRTY_AIR = 3.0
+
+
+def dirty_air_exposure(interval: float | None, reach: float = DIRTY_AIR_RANGE) -> float:
+    """How far into the car ahead's wake a lap was run: 1 on its gearbox, 0 clear.
+
+    An unknown gap - the leader, a lapped car - counts as clear air.
+    """
+    if interval is None or interval >= reach:
+        return 0.0
+    return 1.0 - max(0.0, interval) / reach
 
 
 @dataclass(frozen=True)
@@ -302,6 +329,13 @@ class PaceFit:
     # the degradation rates are what is left after taking the prior's fuel
     # effect out. Exactly zero means no prior was used.
     trend_prior_share: float = 0.0
+    # Seconds a lap lost right behind another car, fitted from this race's
+    # traffic laps, and how many such laps there were. Zero and zero when the
+    # term was not fitted - traffic laps filtered out, as before December 2026.
+    # Driver pace is clean-air pace either way: the simulation holds a car up
+    # behind a slower one itself, and must not be handed the penalty twice.
+    dirty_air: float = 0.0
+    n_traffic_laps: int = 0
     warnings: tuple[str, ...] = field(default=())
 
     @property
@@ -432,6 +466,14 @@ class PaceFit:
                 if self.trend_prior_share
                 else []
             ),
+            *(
+                [
+                    f"  dirty air        {self.dirty_air:+.3f} s/lap on the gearbox, "
+                    f"none past {DIRTY_AIR_RANGE:.1f} s ({self.n_traffic_laps:,} laps in traffic)"
+                ]
+                if self.n_traffic_laps
+                else []
+            ),
             "",
             f"  degradation (s per lap of tyre age), offset vs {self.reference_compound.short}:",
         ]
@@ -521,6 +563,7 @@ def fit_pace(
     circuit: str = "",
     total_laps: int = 0,
     trend_prior: TrendPrior | None = None,
+    dirty_air: bool = False,
 ) -> PaceFit | None:
     """Fit the decomposition. Returns None if there is not enough to fit.
 
@@ -546,6 +589,12 @@ def fit_pace(
     Off - which is what the live engine does - a fit whose stints have not
     staggered is refused. On, it is fitted with the trend taken from the prior
     and says how much of it was; see `TrendPrior` for why that is analysis only.
+
+    `dirty_air` fits a lap-time penalty for running inside `DIRTY_AIR_RANGE` of
+    the car ahead, so laps in traffic can be kept rather than filtered out -
+    pass laps filtered with `CleanLapConfig(exclude_traffic=False)`. Off, a lap
+    in traffic in the input is read as a clean-air lap, which is what the fit
+    did when the filter had already removed them.
     """
     usable = [lap for lap in laps if lap.lap_time is not None and lap.lap >= 1]
     if len(usable) < MIN_LAPS:
@@ -669,14 +718,18 @@ def fit_pace(
 
     driver_index = {d: i for i, d in enumerate(drivers)}
     lap_col = len(drivers)
+    exposure = np.array([dirty_air_exposure(lap.interval) if dirty_air else 0.0 for lap in usable])
+    n_traffic = int(np.count_nonzero(exposure))
 
-    def solve(with_curvature: list[Compound]):
+    def solve(with_curvature: list[Compound], with_air: bool):
         age_index = {c: lap_col + 1 + i for i, c in enumerate(aged)}
         base = lap_col + 1 + len(aged)
         offset_index = {c: base + i for i, c in enumerate(offset_compounds)}
         base += len(offset_compounds)
         curve_index = {c: base + i for i, c in enumerate(with_curvature)}
         n_cols = base + len(with_curvature)
+        air_col = n_cols if with_air else None
+        n_cols += 1 if with_air else 0
 
         x = np.zeros((len(usable), n_cols))
         y = np.empty(len(usable))
@@ -696,6 +749,8 @@ def fit_pace(
                 # number reaches 72, and that conditioning alone is enough to
                 # trip the rank check into a spurious warning.
                 x[row, curve_column] = (lap.tyre_age**2) / 100.0
+            if air_col is not None:
+                x[row, air_col] = exposure[row]
             y[row] = lap.lap_time
 
         design, target = x, y
@@ -707,20 +762,49 @@ def fit_pace(
         coefficients, _, rank, _ = np.linalg.lstsq(design, target, rcond=None)
         # The real rows are returned for the residuals: the pseudo-observation is
         # not a lap and must not flatter the fit's scatter.
-        return coefficients, age_index, offset_index, curve_index, rank, n_cols, x, y, design
+        return (
+            coefficients,
+            age_index,
+            offset_index,
+            curve_index,
+            air_col,
+            rank,
+            n_cols,
+            x,
+            y,
+            design,
+        )
 
-    coefficients, age_index, offset_index, curve_index, rank, n_cols, x, y, design = solve(curved)
+    with_air = n_traffic > 0
+    (coefficients, age_index, offset_index, curve_index, air_col, rank, n_cols, x, y, design) = (
+        solve(curved, with_air)
+    )
 
     # A negative quadratic is a tyre that gets faster the longer it runs.
     # Extrapolating one actively rewards never stopping, which is the exact
     # failure this term exists to prevent. Refit without it rather than clamping
     # after the fact, so the linear rate is not left carrying the bias.
     negative = [c for c, i in curve_index.items() if coefficients[i] < 0]
-    if negative:
+    # Likewise a car that goes faster in another's wake than in clean air. Over a
+    # lap, the tow and DRS do not outweigh the downforce lost; a negative
+    # coefficient is noise or something else in those laps, and is refit away
+    # rather than handed on as a reward for following.
+    if air_col is not None and coefficients[air_col] < 0:
+        with_air = False
+    if negative or (air_col is not None and not with_air):
         curved = [c for c in curved if c not in negative]
-        coefficients, age_index, offset_index, curve_index, rank, n_cols, x, y, design = solve(
-            curved
-        )
+        (
+            coefficients,
+            age_index,
+            offset_index,
+            curve_index,
+            air_col,
+            rank,
+            n_cols,
+            x,
+            y,
+            design,
+        ) = solve(curved, with_air)
 
     if flat:
         names = ", ".join(sorted(c.short for c in flat))
@@ -806,6 +890,13 @@ def fit_pace(
                 "rates are what is left once that is removed"
             )
 
+    dirty_air_coef = float(coefficients[air_col]) if air_col is not None else 0.0
+    if dirty_air_coef > MAX_DIRTY_AIR:
+        warnings.append(
+            f"dirty air of {dirty_air_coef:+.2f} s/lap at zero gap is not aero - "
+            "the traffic laps hold something the model does not describe"
+        )
+
     race_lap_coef = float(coefficients[lap_col])
     if race_lap_coef > 0:
         warnings.append(
@@ -881,6 +972,8 @@ def fit_pace(
         trend_se=trend_se,
         burn_per_lap_kg=(DEFAULT_START_FUEL_KG / total_laps if total_laps > 0 else 0.0),
         trend_prior_share=trend_prior_share,
+        dirty_air=dirty_air_coef,
+        n_traffic_laps=n_traffic if air_col is not None else 0,
         residual_std=residual_std,
         r_squared=(1.0 - ss_res / ss_tot) if ss_tot > 0 else 0.0,
         warnings=tuple(warnings),

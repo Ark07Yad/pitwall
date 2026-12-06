@@ -216,6 +216,28 @@ Rejections are reported as counted *reasons* rather than a boolean, because the 
 shows the filter is behaving — on the 2026 Hungarian GP the 22 first-lap exclusions match the grid
 exactly, and the in/out-lap counts match the 47 recorded pit stops.
 
+**Traffic is fitted, not thrown away.** The largest exclusion above is the dirty-air one: every lap
+within 2 s of the car ahead. Measured against fits on the laps that were kept, across 21 races of
+2026, the loss lives inside one second:
+
+| gap to the car ahead | laps | lost, median |
+|---|---|---|
+| under 0.5 s | 1,289 | +0.55 s |
+| 0.5–1.0 s | 2,737 | +0.17 s |
+| 1.0–1.5 s | 1,875 | 0.00 s |
+| 1.5–2.0 s | 1,345 | −0.03 s |
+
+So since December 2026 the engine keeps those laps and fits a ramp, `max(0, 1 − gap / 1 s)`, beside
+the tyre and fuel terms. Its coefficient is per race - +0.3 s a lap on the gearbox at Las Vegas,
++3 at Monaco - and driver pace is what is left once it is removed, which is what the simulation
+wants: it holds a car up behind a slower one by itself. On the same 57 race states, 627 cars advised
+both ways (`scripts/dirty_air_corpus.py`), forecasts improve in 12 of 17 races - top-3 Brier
+0.0617 → 0.0566, finishing-position error 1.83 → 1.77, both intervals clear of zero when resampled
+by race - while stop calls barely move (22 of 72 followed against 18 of 61, on a 12% base rate).
+What it does not do is open the first stint: the fit is usable on 531 of 956 race laps against 509,
+because what holds the engine quiet early is fuel against tyre wear, which traffic laps cannot
+separate. `--no-dirty-air` runs the old filter.
+
 **A wet phase is treated as a different race.** Every reason above judges a lap on its own; this
 one judges it against the track. Laps on intermediate or wet tyres are dropped — the model has no
 rates for them — and so are slick laps run before the track dried, starting six laps after the

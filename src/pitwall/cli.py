@@ -319,7 +319,7 @@ def _strategy(args: argparse.Namespace) -> int:
         return 1
 
     state = collector.state
-    clean, filtered = filter_laps(collector.laps)
+    clean, filtered = filter_laps(collector.laps, _race_filter(args))
     prior = _load_degradation(args.degradation_history, args.history)
     pace = fit_pace(
         clean,
@@ -327,6 +327,7 @@ def _strategy(args: argparse.Namespace) -> int:
         circuit=state.circuit,
         total_laps=state.total_laps,
         trend_prior=RACE_TREND_PRIOR if args.hold_trend else None,
+        dirty_air=not args.no_dirty_air,
     )
     if pace is None:
         print("not enough clean laps to fit a pace model", file=sys.stderr)
@@ -480,13 +481,14 @@ def _backtest(args: argparse.Namespace) -> int:
             print(f"lap {lap}: recording never got there, skipping", file=sys.stderr)
             continue
 
-        clean, filtered = filter_laps(collector.laps)
+        clean, filtered = filter_laps(collector.laps, _race_filter(args))
         pace = fit_pace(
             clean,
             prior=prior,
             circuit=state.circuit,
             total_laps=state.total_laps,
             trend_prior=RACE_TREND_PRIOR if args.hold_trend else None,
+            dirty_air=not args.no_dirty_air,
         )
         if pace is None:
             # In a wet race "too few clean laps" is true and explains nothing.
@@ -714,7 +716,18 @@ def _load_dynamics(
     return overtaking, neutralisation
 
 
+def _race_filter(args: argparse.Namespace) -> CleanLapConfig:
+    """Traffic laps are kept for the dirty-air term, or filtered without it."""
+    return CleanLapConfig(exclude_traffic=args.no_dirty_air)
+
+
 def _dynamics_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--no-dirty-air",
+        action="store_true",
+        help="filter every lap within 2 s of the car ahead instead of fitting what "
+        "the wake costs, as the pace model did until December 2026",
+    )
     parser.add_argument(
         "--overtaking-history",
         type=Path,
@@ -818,6 +831,7 @@ def _dashboard(args: argparse.Namespace) -> int:
         horizon=args.horizon,
         rehearsal=args.rehearse,
         field_calls=not args.focus_only,
+        dirty_air=not args.no_dirty_air,
     )
     print(f"pitwall dashboard - {source}")
     print(f"  http://{args.host}:{args.port}")

@@ -555,15 +555,15 @@ they are a different claim from a recommendation, settled at the flag with no ju
 results in `reports/results.json`. CI regenerates it and fails if the two disagree, so
 it cannot be edited by hand and cannot go stale.*
 
-**Field forecasts, live races only** — 1,804 forecasts across 5 races, every car on every lap the
+**Field forecasts, live races only** — 2,662 forecasts across 6 races, every car on every lap the
 engine spoke, each committed before the lap it names:
 
 | metric | model | baseline | skill |
 |---|---|---|---|
-| Brier (win) | 0.0242 | 0.0177 | -36.6% |
-| Brier (top 3) | 0.0386 | 0.0576 | +33.0% |
-| Brier (points) | 0.0575 | 0.0798 | +28.0% |
-| Mean position error | 1.62 | 1.39 | — |
+| Brier (win) | 0.0333 | 0.0406 | +17.9% |
+| Brier (top 3) | 0.0452 | 0.0691 | +34.7% |
+| Brier (points) | 0.0619 | 0.0834 | +25.8% |
+| Mean position error | 1.60 | 1.37 | — |
 
 The baseline says every car finishes where it is running. Positive skill beats it. A position error
 above the baseline's means the expected positions landed further from the result than assuming
@@ -578,16 +578,17 @@ it beats the baseline; its expected positions and its pick of the winner do not.
 | 19 | Mexico City GP | live | 880 | +51.2% | +41.2% | +33.7% | 1.69 vs 1.50 |
 | 20 | São Paulo GP | live | 154 | worse | worse | worse | 0.88 vs 0.48 |
 | 21 | Las Vegas GP | live | 396 | -177.0% | +29.3% | worse | 1.71 vs 1.54 |
+| 23 | Abu Dhabi GP | live | 858 | +40.8% | +36.9% | +21.8% | 1.55 vs 1.34 |
 
 **Reliability, live races pooled.** When it says 70%, does it happen seven times in ten?
 
 | P(top 3) band | n | said | happened |
 |---|---|---|---|
-| 0%–20% | 1,473 | 1.0% | 0.6% |
-| 20%–40% | 61 | 30.0% | 49.2% |
-| 40%–60% | 47 | 51.0% | 68.1% |
-| 60%–80% | 80 | 69.6% | 56.2% |
-| 80%–100% | 143 | 93.2% | 90.9% |
+| 0%–20% | 2,180 | 1.0% | 1.1% |
+| 20%–40% | 84 | 29.9% | 47.6% |
+| 40%–60% | 72 | 51.8% | 75.0% |
+| 60%–80% | 116 | 71.0% | 59.5% |
+| 80%–100% | 210 | 93.2% | 84.3% |
 
 **Pit calls against what the teams did.** A clear "stop within 3 laps" - the best stop that soon
 beating every later option and staying out by at least 0.15 places - set against whether that car
@@ -609,7 +610,8 @@ whatever the engine said, which is the number to beat.
 | 19 | Mexico City GP | live | 32–71 of 71 | 40 | 27 | 0 | - | 0/27 (0%) |
 | 20 | São Paulo GP | live | 57–63 of 71 | 140 | 79 | 1 | 1/1 (100%) | 46/79 (58%) |
 | 21 | Las Vegas GP | live | 33–50 of 50 | 342 | 319 | 4 | 0/4 (0%) | 0/319 (0%) |
-| | **all live** | | | | 437 | 5 | 1/5 (20%) | 46/437 (11%) |
+| 23 | Abu Dhabi GP | live | 20–58 of 58 | 768 | 578 | 123 | 40/123 (33%) | 67/578 (12%) |
+| | **all live** | | | | 1015 | 128 | 41/128 (32%) | 113/1015 (11%) |
 | | **all backtest** | | | | 419 | 17 | 2/17 (12%) | 17/419 (4%) |
 
 **Latency, live races.** Packet landing to recommendation existing, against a p99 budget of 2 s:
@@ -622,7 +624,8 @@ whatever the engine said, which is the number to beat.
 | 19 | Mexico City GP | 40 | 793 ms | 1164 ms | 0 |
 | 20 | São Paulo GP | 7 | 367 ms | 391 ms | 0 |
 | 21 | Las Vegas GP | 18 | 518 ms | 819 ms | 0 |
-| | **all live** | 131 | 689 ms | 1425 ms | 0 |
+| 23 | Abu Dhabi GP | 39 | 655 ms | 1025 ms | 0 |
+| | **all live** | 170 | 681 ms | 1425 ms | 0 |
 
 - **United States GP**: the recording holds 19 of 56 laps, so its forecasts are graded against F1's
 published result and its pit calls, with no stops to set them against, are not graded.

@@ -4,6 +4,33 @@ Running notes on what was built, what broke, and what the data taught me.
 
 ---
 
+## 2026-12-06 — Abu Dhabi: the first live race that grades the pit calls, and Qatar lost to a shut lid
+
+**Qatar is gone.** The auto-arm job logged "THE LID IS CLOSED" at 13:08 and again at 15:44; the Mac
+slept through the start and the engine only connected at 16:45. The recording is 0.5 MB with 11
+laps of 57 in it, no call was made, and the recorder was stopped by a signal at 17:59. There is
+nothing to score. The job's warning fired twice, so it saw this coming and could do nothing about
+it: a closed lid sleeps the Mac whatever `caffeinate` holds.
+
+**Abu Dhabi is whole.** Laps 1-57 of 58, no gap in the stream from the start to the flag, no sleep.
+(The lid was shut again when the job armed at 12:30 and the battery had been at 3% - it was opened
+at 12:45, a quarter of an hour before the start.)
+
+**Calls from lap 20, and traffic again is why.** By lap 15, 178 of 273 laps were within the 2 s
+traffic threshold; the fit could not separate tyre from fuel until lap 19. That cost the first
+stop window: 13 of the race's 34 stops came before the first call.
+
+**After that, the field calls had something to grade.** 768 live calls, 578 clear on timing, 123 of
+them "stop within 3 laps"; 40 of those 123 were followed against a 12% base rate. The calls are
+not independent - a car told to stop on four laps running is one opinion, not four - so grouped
+into runs per car: 25 runs of "stop soon" across 18 cars, 13 followed by a stop within 3 laps of a
+call in the run. Of the 20 stops from lap 21 on, 12 had a "stop soon" call in the three laps
+before. One race, two-stop strategies at a circuit where stops are cheap; a start, not a result.
+
+**Forecasts.** 858 field forecasts: win +40.8%, top 3 +36.9%, points +21.8% against the baseline.
+
+---
+
 ## 2026-11-25 — Las Vegas: a complete recording, and a race decided before the engine could speak
 
 **The recording is whole.** 10.4 MB, laps 1-49 of 50 (the last lap never produces a record), the

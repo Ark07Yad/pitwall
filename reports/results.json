@@ -119,6 +119,11 @@
     41
    ]
   },
+  "out_from": {
+   "11": 54,
+   "77": 31,
+   "81": 58
+  },
   "classification": "recording"
  },
  "2026-dutch-gp": {
@@ -259,6 +264,14 @@
     54
    ]
   },
+  "out_from": {
+   "18": 50,
+   "23": 71,
+   "3": 4,
+   "31": 56,
+   "77": 67,
+   "87": 6
+  },
   "classification": "recording"
  },
  "2026-italian-gp-backtest": {
@@ -367,6 +380,11 @@
     2
    ]
   },
+  "out_from": {
+   "14": 27,
+   "16": 4,
+   "18": 29
+  },
   "classification": "recording"
  },
  "2026-spanish-gp-backtest": {
@@ -467,6 +485,12 @@
     32,
     42
    ]
+  },
+  "out_from": {
+   "11": 35,
+   "18": 16,
+   "44": 9,
+   "55": 48
   },
   "classification": "recording"
  },
@@ -577,6 +601,14 @@
     29,
     35
    ]
+  },
+  "out_from": {
+   "1": 37,
+   "10": 37,
+   "14": 24,
+   "18": 10,
+   "23": 32,
+   "43": 39
   },
   "classification": "recording"
  },
@@ -703,6 +735,11 @@
     23
    ]
   },
+  "out_from": {
+   "23": 44,
+   "63": 53,
+   "77": 11
+  },
   "classification": "recording"
  },
  "2026-singapore-gp-backtest": {
@@ -795,6 +832,11 @@
     32
    ]
   },
+  "out_from": {
+   "18": 40,
+   "43": 32,
+   "5": 13
+  },
   "classification": "recording"
  },
  "2026-united-states-gp": {
@@ -830,6 +872,10 @@
    "87": 22
   },
   "pits": null,
+  "out_from": {
+   "43": 40,
+   "87": 40
+  },
   "classification": "F1's published result"
  },
  "2026-mexico-city-gp": {
@@ -965,6 +1011,13 @@
     39,
     44
    ]
+  },
+  "out_from": {
+   "14": 8,
+   "18": 8,
+   "41": 61,
+   "77": 46,
+   "87": 50
   },
   "classification": "recording"
  },
@@ -1102,6 +1155,10 @@
     59
    ]
   },
+  "out_from": {
+   "18": 34,
+   "77": 3
+  },
   "classification": "recording"
  },
  "2026-las-vegas-gp": {
@@ -1194,6 +1251,11 @@
    "87": [
     18
    ]
+  },
+  "out_from": {
+   "11": 20,
+   "23": 3,
+   "41": 22
   },
   "classification": "recording"
  },
@@ -1303,6 +1365,11 @@
     20,
     37
    ]
+  },
+  "out_from": {
+   "41": 3,
+   "5": 40,
+   "77": 27
   },
   "classification": "recording"
  }

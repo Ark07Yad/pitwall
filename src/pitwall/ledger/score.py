@@ -264,6 +264,9 @@ class ForecastScore:
     baseline_points: float = 0.0
     position_error: float = 0.0
     baseline_position_error: float = 0.0
+    # Over the rows that carry a median, which rows before December 2026 do not.
+    median_position_error: float | None = None
+    n_median: int = 0
     reliability: list[CalibrationBin] = field(default_factory=list)
     warnings: tuple[str, ...] = field(default=())
 
@@ -303,6 +306,14 @@ class ForecastScore:
             f"{self.baseline_points:>10.4f} {pct(self.skill_points):>8}",
             f"  {'Mean position error':<22} {self.position_error:>8.2f} "
             f"{self.baseline_position_error:>10.2f}",
+            *(
+                [
+                    f"  {'Median position error':<22} {self.median_position_error:>8.2f} "
+                    f"{'':>10}   ({self.n_median:,} rows carry a median)"
+                ]
+                if self.median_position_error is not None
+                else []
+            ),
         ]
         if self.reliability:
             lines += ["", "  reliability (P(top 3) against observed):", ""]
@@ -343,6 +354,7 @@ def score_forecasts(
     base_top3: list[tuple[float, float]] = []
     base_points: list[tuple[float, float]] = []
     errors: list[float] = []
+    median_errors: list[float] = []
     base_errors: list[float] = []
     laps: set[int] = set()
     cars: set[str] = set()
@@ -365,6 +377,8 @@ def score_forecasts(
         base_points.append((1.0 if held and held <= 10 else 0.0, 1.0 if actual <= 10 else 0.0))
 
         errors.append(abs(float(entry.get("expected_position", 0.0)) - actual))
+        if entry.get("median_position") is not None:
+            median_errors.append(abs(float(entry["median_position"]) - actual))
         if held:
             base_errors.append(abs(held - actual))
 
@@ -384,6 +398,8 @@ def score_forecasts(
         baseline_points=_brier(base_points),
         position_error=(sum(errors) / len(errors)) if errors else 0.0,
         baseline_position_error=(sum(base_errors) / len(base_errors)) if base_errors else 0.0,
+        median_position_error=(sum(median_errors) / len(median_errors)) if median_errors else None,
+        n_median=len(median_errors),
         reliability=calibration_bins([(p, o) for p, o in top3], bins=bins),
         warnings=tuple(warnings),
     )

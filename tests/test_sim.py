@@ -382,9 +382,22 @@ def test_threats_only_look_behind_and_within_the_window():
 
 
 class _Car:
-    def __init__(self, number, tla, position, gap, compound=Compound.MEDIUM, age=10, stops=1):
+    def __init__(
+        self,
+        number,
+        tla,
+        position,
+        gap,
+        compound=Compound.MEDIUM,
+        age=10,
+        stops=1,
+        *,
+        retired=False,
+        stopped=False,
+    ):
         self.number, self.tla, self.position = number, tla, position
         self.gap_to_leader, self.compound, self.tyre_age, self.pit_count = gap, compound, age, stops
+        self.retired, self.stopped = retired, stopped
 
 
 class _State:
@@ -440,6 +453,44 @@ def test_gaps_are_used_when_they_are_sane():
     state = _State([_Car("1", "A", 1, ""), _Car("2", "B", 2, "+7.386")])
     entries = entries_from_state(state, pace_fit())
     assert entries[1].elapsed == pytest.approx(7.386)
+
+
+def test_a_car_stopped_on_track_is_not_on_the_grid():
+    """Regression. A stopped car kept its pace and was simulated passing runners.
+
+    At Suzuka a car out on lap 19 was forecast to finish P19.4 from P22 on
+    every lap that followed, and one in eight entries across five races was
+    such a car.
+    """
+    state = _State(
+        [
+            _Car("1", "A", 1, ""),
+            _Car("2", "B", 2, "+3.0"),
+            _Car("3", "C", 3, "", stopped=True),
+            _Car("4", "D", 4, "", retired=True),
+        ]
+    )
+    entries = entries_from_state(state, pace_fit())
+    assert [e.driver for e in entries] == ["1", "2"]
+
+
+def test_a_running_car_without_fitted_pace_takes_the_field_median():
+    """Regression. It used to take 0.0 s a lap and win every simulation.
+
+    At Mexico City the live engine gave a retired Alonso, whom the fit had no
+    pace for, a 3.5% chance of winning.
+    """
+    pace = replace(pace_fit(), driver_pace={"1": 80.0, "2": 81.0, "3": 82.0})
+    state = _State(
+        [
+            _Car("1", "A", 1, ""),
+            _Car("2", "B", 2, "+1.0"),
+            _Car("3", "C", 3, "+2.0"),
+            _Car("9", "Z", 4, "+3.0"),
+        ]
+    )
+    entries = entries_from_state(state, pace)
+    assert entries[-1].base_pace == 81.0
 
 
 # -- attrition ---------------------------------------------------------

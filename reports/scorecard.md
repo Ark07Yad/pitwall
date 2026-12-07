@@ -6,36 +6,39 @@ Every race this engine has a ledger for, graded. Regenerate with `python scripts
 results in `reports/results.json`. CI regenerates it and fails if the two disagree, so
 it cannot be edited by hand and cannot go stale.*
 
-**Field forecasts, live races only** — 2,662 forecasts across 6 races, every car on every lap the
+**Field forecasts, live races only** — 2,291 forecasts across 6 races, every car on every lap the
 engine spoke, each committed before the lap it names:
 
 | metric | model | baseline | skill |
 |---|---|---|---|
-| Brier (win) | 0.0333 | 0.0406 | +17.9% |
-| Brier (top 3) | 0.0452 | 0.0691 | +34.7% |
-| Brier (points) | 0.0619 | 0.0834 | +25.8% |
-| Mean position error | 1.60 | 1.37 | — |
+| Brier (win) | 0.0387 | 0.0471 | +18.0% |
+| Brier (top 3) | 0.0524 | 0.0803 | +34.8% |
+| Brier (points) | 0.0716 | 0.0969 | +26.1% |
+| Mean position error | 1.60 | 1.60 | — |
 
 The baseline says every car finishes where it is running. Positive skill beats it. A position error
 above the baseline's means the expected positions landed further from the result than assuming
-nothing changes would have - true of every race so far. The top-3 and points probabilities are where
-it beats the baseline; its expected positions and its pick of the winner do not.
+nothing changes would have - true of 5 of the 7 races here. 517 forecasts for cars already out of
+the race are left out: the engine simulated them as if still running until 7 December 2026, and the
+baseline gets them right for free. The season benchmark in `reports/season-benchmark/` replays every
+race through one version of the engine, which this table - a dozen versions, whichever laps each
+spoke on - cannot.
 
 | round | race | made | forecasts | win | top 3 | points | position error |
 |---|---|---|---|---|---|---|---|
-| 12 | Dutch GP | live calls, replay forecasts | 1,078 | +50.8% | -5.6% | +21.5% | 1.53 vs 1.13 |
-| 15 | Azerbaijan GP | live | 330 | worse | +36.8% | +22.5% | 1.83 vs 1.50 |
-| 18 | United States GP | live | 44 | worse | +72.6% | worse | 0.57 vs 0.32 |
-| 19 | Mexico City GP | live | 880 | +51.2% | +41.2% | +33.7% | 1.69 vs 1.50 |
-| 20 | São Paulo GP | live | 154 | worse | worse | worse | 0.88 vs 0.48 |
-| 21 | Las Vegas GP | live | 396 | -177.0% | +29.3% | worse | 1.71 vs 1.54 |
-| 23 | Abu Dhabi GP | live | 858 | +40.8% | +36.9% | +21.8% | 1.55 vs 1.34 |
+| 12 | Dutch GP | live calls, replay forecasts | 932 | +51.0% | -5.1% | +22.8% | 1.44 vs 1.31 |
+| 15 | Azerbaijan GP | live | 260 | worse | +37.1% | +22.9% | 2.08 vs 1.90 |
+| 18 | United States GP | live | 40 | worse | +72.6% | worse | 0.53 vs 0.35 |
+| 19 | Mexico City GP | live | 741 | +51.3% | +41.3% | +33.8% | 1.73 vs 1.78 |
+| 20 | São Paulo GP | live | 140 | worse | worse | worse | 0.78 vs 0.53 |
+| 21 | Las Vegas GP | live | 342 | -176.9% | +29.3% | worse | 1.81 vs 1.78 |
+| 23 | Abu Dhabi GP | live | 768 | +40.9% | +37.0% | +22.3% | 1.43 vs 1.50 |
 
 **Reliability, live races pooled.** When it says 70%, does it happen seven times in ten?
 
 | P(top 3) band | n | said | happened |
 |---|---|---|---|
-| 0%–20% | 2,180 | 1.0% | 1.1% |
+| 0%–20% | 1,809 | 1.0% | 1.3% |
 | 20%–40% | 84 | 29.9% | 47.6% |
 | 40%–60% | 72 | 51.8% | 75.0% |
 | 60%–80% | 116 | 71.0% | 59.5% |

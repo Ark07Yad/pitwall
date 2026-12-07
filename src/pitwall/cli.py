@@ -55,6 +55,7 @@ from pitwall.models import (
 )
 from pitwall.models.pit_loss import DEFAULT_SHRINKAGE as PIT_LOSS_SHRINKAGE
 from pitwall.sim import (
+    PACE_ERROR_SD,
     SimConfig,
     entries_from_state,
     evaluate_actions,
@@ -364,6 +365,7 @@ def _strategy(args: argparse.Namespace) -> int:
         state.circuit,
         overtaking=overtaking,
         neutralisation=neutralisation,
+        pace_error=_pace_error(args),
     )
     print(f"{state.session_name} @ {state.circuit}  lap {args.lap}/{total}")
     if hazard is None:
@@ -518,7 +520,13 @@ def _backtest(args: argparse.Namespace) -> int:
             )
 
         entries = entries_from_state(state, pace)
-        race_cfg = tuned(cfg, state.circuit, overtaking=overtaking, neutralisation=neutralisation)
+        race_cfg = tuned(
+            cfg,
+            state.circuit,
+            overtaking=overtaking,
+            neutralisation=neutralisation,
+            pace_error=_pace_error(args),
+        )
         for entry in entries:
             if wanted and entry.tla.upper() not in wanted:
                 continue
@@ -716,6 +724,11 @@ def _load_dynamics(
     return overtaking, neutralisation
 
 
+def _pace_error(args: argparse.Namespace) -> float | None:
+    """The measured pace error, or none with the hand-set numbers it came with."""
+    return None if args.hand_set_dynamics else PACE_ERROR_SD
+
+
 def _race_filter(args: argparse.Namespace) -> CleanLapConfig:
     """Traffic laps are kept for the dirty-air term, or filtered without it."""
     return CleanLapConfig(exclude_traffic=args.no_dirty_air)
@@ -832,6 +845,7 @@ def _dashboard(args: argparse.Namespace) -> int:
         rehearsal=args.rehearse,
         field_calls=not args.focus_only,
         dirty_air=not args.no_dirty_air,
+        pace_error=_pace_error(args),
     )
     print(f"pitwall dashboard - {source}")
     print(f"  http://{args.host}:{args.port}")

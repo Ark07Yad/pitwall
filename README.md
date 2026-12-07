@@ -570,6 +570,53 @@ project has been able to state at all, because leader-only calls could not revea
 Forecasts are kept in their own file and committed a lap at a time rather than a car at a time:
 they are a different claim from a recommendation, settled at the flag with no judgement required.
 
+### One season, one engine
+
+The live ledger can't tell you whether the engine is getting better. Its rows come from a dozen
+versions of the engine, recorded on whichever laps each version happened to make calls, at whichever
+races the Mac stayed awake through. `scripts/season_benchmark.py` holds the races fixed and lets the
+engine change. It replays all 17 complete 2026 recordings, one per circuit. On every second lap where
+the engine would speak, it forecasts the whole field and makes a pit call for every third car. It then
+compares two versions race by race, with intervals from resampling races, because the cars in one
+race share its safety cars and are not independent. The rows stay local with the recordings, and the
+summaries are committed in `reports/season-benchmark/`.
+
+**The first thing it found was a bug.** The simulation still put retired cars on the grid, and
+cars stopped on track too. Any car missing from the pace fit got a base pace of 0.0 s, which made it
+the fastest car on the road. About one entry in eight was a car that had already left the race. In
+Mexico City the live engine gave Alonso a 3.5% chance of winning after he had retired. The "order
+holds" baseline gets those cars right for free, which is most of why the engine's expected positions
+had lost to it at every race. Fixed on 7 December 2026: retired and stopped cars are dropped, and a
+running car with no fit takes the field's median pace. The ledger keeps what was written. The
+scorecard leaves out the 517 forecasts made for cars already out.
+
+**The simulation was too sure of the order.** `scripts/measure_pace_noise.py` measured the
+recordings. Lap scatter is 0.60 s with a lag-1 correlation of +0.31, so the 0.7 s draw per lap is
+about right. What the simulation lacked was error that persists. Measured over ten-lap windows, a
+car's pace relative to the field misses what the fit predicted by 0.31 s, and that error does not
+average out lap by lap the way scatter does. The simulation now draws it once per car per run and
+holds it for the race (`PACE_ERROR_SD`). It also records the median finishing position next to the mean,
+because absolute error is minimised by the median: a car with even odds of P3 or P9 has a mean of 6,
+a position it was never going to finish in.
+
+Season benchmark, 17 races, 5,001 forecasts, before (no pace error) and after:
+
+| metric | before | after | change, 95% CI | better in |
+|---|---|---|---|---|
+| Brier (top 3) | 0.0525 | 0.0507 | −0.0018 [−0.0041, −0.0001] | 11/17 |
+| Brier (points) | 0.0890 | 0.0875 | −0.0015 [−0.0028, −0.0003] | 10/17 |
+| Brier (win) | 0.0174 | 0.0170 | −0.0004 [−0.0013, +0.0004] | 7/17 |
+| position error, mean | 1.551 | 1.550 | −0.001 [−0.005, +0.003] | 8/17 |
+| position error, median | 1.519 | 1.513 | −0.006 [−0.012, +0.001] | 9/17 |
+
+"Order holds" scores 1.63 on the same states, so the expected positions now beat it, by 0.08 for
+the mean and 0.11 for the median. Before the ghost-car fix they lost, 1.55 against 1.42. The pace
+error helps the top-3 and points probabilities by 2–3%, with intervals that clear zero, and does
+nothing measurable to position error. Pit calls don't move: 40 of 133 "stop soon" calls were
+followed, against 38 of 134 before, on a 10% base rate. Raising lap noise to 0.85 s on top of this
+changed nothing, so it stays at 0.7. `--hand-set-dynamics` turns the pace error off along with the
+other measured constants.
+
 ### The current scorecard
 
 <!-- scorecard:start -->
@@ -577,36 +624,39 @@ they are a different claim from a recommendation, settled at the flag with no ju
 results in `reports/results.json`. CI regenerates it and fails if the two disagree, so
 it cannot be edited by hand and cannot go stale.*
 
-**Field forecasts, live races only** — 2,662 forecasts across 6 races, every car on every lap the
+**Field forecasts, live races only** — 2,291 forecasts across 6 races, every car on every lap the
 engine spoke, each committed before the lap it names:
 
 | metric | model | baseline | skill |
 |---|---|---|---|
-| Brier (win) | 0.0333 | 0.0406 | +17.9% |
-| Brier (top 3) | 0.0452 | 0.0691 | +34.7% |
-| Brier (points) | 0.0619 | 0.0834 | +25.8% |
-| Mean position error | 1.60 | 1.37 | — |
+| Brier (win) | 0.0387 | 0.0471 | +18.0% |
+| Brier (top 3) | 0.0524 | 0.0803 | +34.8% |
+| Brier (points) | 0.0716 | 0.0969 | +26.1% |
+| Mean position error | 1.60 | 1.60 | — |
 
 The baseline says every car finishes where it is running. Positive skill beats it. A position error
 above the baseline's means the expected positions landed further from the result than assuming
-nothing changes would have - true of every race so far. The top-3 and points probabilities are where
-it beats the baseline; its expected positions and its pick of the winner do not.
+nothing changes would have - true of 5 of the 7 races here. 517 forecasts for cars already out of
+the race are left out: the engine simulated them as if still running until 7 December 2026, and the
+baseline gets them right for free. The season benchmark in `reports/season-benchmark/` replays every
+race through one version of the engine, which this table - a dozen versions, whichever laps each
+spoke on - cannot.
 
 | round | race | made | forecasts | win | top 3 | points | position error |
 |---|---|---|---|---|---|---|---|
-| 12 | Dutch GP | live calls, replay forecasts | 1,078 | +50.8% | -5.6% | +21.5% | 1.53 vs 1.13 |
-| 15 | Azerbaijan GP | live | 330 | worse | +36.8% | +22.5% | 1.83 vs 1.50 |
-| 18 | United States GP | live | 44 | worse | +72.6% | worse | 0.57 vs 0.32 |
-| 19 | Mexico City GP | live | 880 | +51.2% | +41.2% | +33.7% | 1.69 vs 1.50 |
-| 20 | São Paulo GP | live | 154 | worse | worse | worse | 0.88 vs 0.48 |
-| 21 | Las Vegas GP | live | 396 | -177.0% | +29.3% | worse | 1.71 vs 1.54 |
-| 23 | Abu Dhabi GP | live | 858 | +40.8% | +36.9% | +21.8% | 1.55 vs 1.34 |
+| 12 | Dutch GP | live calls, replay forecasts | 932 | +51.0% | -5.1% | +22.8% | 1.44 vs 1.31 |
+| 15 | Azerbaijan GP | live | 260 | worse | +37.1% | +22.9% | 2.08 vs 1.90 |
+| 18 | United States GP | live | 40 | worse | +72.6% | worse | 0.53 vs 0.35 |
+| 19 | Mexico City GP | live | 741 | +51.3% | +41.3% | +33.8% | 1.73 vs 1.78 |
+| 20 | São Paulo GP | live | 140 | worse | worse | worse | 0.78 vs 0.53 |
+| 21 | Las Vegas GP | live | 342 | -176.9% | +29.3% | worse | 1.81 vs 1.78 |
+| 23 | Abu Dhabi GP | live | 768 | +40.9% | +37.0% | +22.3% | 1.43 vs 1.50 |
 
 **Reliability, live races pooled.** When it says 70%, does it happen seven times in ten?
 
 | P(top 3) band | n | said | happened |
 |---|---|---|---|
-| 0%–20% | 2,180 | 1.0% | 1.1% |
+| 0%–20% | 1,809 | 1.0% | 1.3% |
 | 20%–40% | 84 | 29.9% | 47.6% |
 | 40%–60% | 72 | 51.8% | 75.0% |
 | 60%–80% | 116 | 71.0% | 59.5% |

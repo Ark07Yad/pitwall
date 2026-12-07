@@ -24,6 +24,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+import numpy as np
+
 from pitwall.feed.base import RaceFeed
 from pitwall.feed.signalr import SignalRFeed
 from pitwall.laps import CleanLapConfig, LapCollector, TrackRegime, filter_laps
@@ -45,6 +47,7 @@ from pitwall.models import (
     unfitted_models,
 )
 from pitwall.sim import (
+    PACE_ERROR_SD,
     SimConfig,
     entries_from_state,
     evaluate_actions,
@@ -164,12 +167,16 @@ class Engine:
         rehearsal: bool = False,
         field_calls: bool = True,
         dirty_air: bool = True,
+        pace_error: float | None = PACE_ERROR_SD,
     ) -> None:
         self.feed = feed
         # Keep laps run in another car's wake and fit what the wake costs,
         # rather than filtering every lap within 2 s of the car ahead. Off is the
         # engine as it ran until December 2026.
         self.dirty_air = dirty_air
+        # How far each car's fitted pace may be wrong, drawn per simulated race.
+        # None is the simulation as it was until December 2026.
+        self.pace_error = pace_error
         self.hazard = hazard
         self.attrition = attrition
         self.pit_loss = pit_loss
@@ -490,6 +497,7 @@ class Engine:
             state.circuit,
             overtaking=self.overtaking,
             neutralisation=self.neutralisation,
+            pace_error=self.pace_error,
         )
         recommendation = evaluate_actions(
             entries,
@@ -823,6 +831,7 @@ class Engine:
                         tla=result.tlas[index],
                         position=order.get(entry, 0),
                         expected_position=float(column.mean()),
+                        median_position=float(np.median(column)),
                         p_win=float((column == 1).mean()),
                         p_top3=float((column <= 3).mean()),
                         p_points=float((column <= 10).mean()),

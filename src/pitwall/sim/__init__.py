@@ -8,6 +8,7 @@ from pitwall.sim.decision import (
     undercut_threats,
 )
 from pitwall.sim.race import (
+    PACE_ERROR_SD,
     CarEntry,
     SimConfig,
     SimResult,
@@ -19,6 +20,7 @@ from pitwall.sim.race import (
 )
 
 __all__ = [
+    "PACE_ERROR_SD",
     "CarEntry",
     "Outcome",
     "Recommendation",

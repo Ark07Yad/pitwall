@@ -1,0 +1,207 @@
+{
+ "median": {
+  "lap_sd": 0.5961770766980536,
+  "lag1": 0.3115784039669617,
+  "long_run_sd": 0.8468210754455112,
+  "pace_error_sd": 0.30824997103668356
+ },
+ "races": [
+  {
+   "race": "2026-r3-archive.txt",
+   "circuit": "Suzuka",
+   "laps": 894,
+   "lap_sd": 0.4392762051092779,
+   "lag1": 0.24610704399884117,
+   "long_run_sd": 0.5647555553041674,
+   "decision_laps": 6,
+   "cars": 78,
+   "pace_error_sd_raw": 0.23050147432153373,
+   "pace_error_sd": 0.14205605922335734
+  },
+  {
+   "race": "2026-r5-archive.txt",
+   "circuit": "Montreal",
+   "laps": 893,
+   "lap_sd": 0.7524832346109787,
+   "lag1": 0.25466904905933874,
+   "long_run_sd": 0.9763079875257188,
+   "decision_laps": 9,
+   "cars": 107,
+   "pace_error_sd_raw": 0.5591959341433501,
+   "pace_error_sd": 0.4422723536842539
+  },
+  {
+   "race": "2026-r6-archive.txt",
+   "circuit": "Monte Carlo",
+   "laps": 1096,
+   "lap_sd": 0.9388813925795458,
+   "lag1": 0.4983655277219365,
+   "long_run_sd": 1.6226540260047977,
+   "decision_laps": 7,
+   "cars": 8,
+   "pace_error_sd_raw": 0.3351691960797374,
+   "pace_error_sd": 0.0
+  },
+  {
+   "race": "2026-r7-archive.txt",
+   "circuit": "Catalunya",
+   "laps": 979,
+   "lap_sd": 0.5781324027344232,
+   "lag1": 0.3602250083582484,
+   "long_run_sd": 0.8429834702876038,
+   "decision_laps": 11,
+   "cars": 140,
+   "pace_error_sd_raw": 0.3508254305209975,
+   "pace_error_sd": 0.1965308078942558
+  },
+  {
+   "race": "2026-r9-archive.txt",
+   "circuit": "Silverstone",
+   "laps": 826,
+   "lap_sd": 0.5188092754286134,
+   "lag1": 0.23743187057181064,
+   "long_run_sd": 0.6608898093767367,
+   "decision_laps": 8,
+   "cars": 90,
+   "pace_error_sd_raw": 0.4543840541935047,
+   "pace_error_sd": 0.39037628469702357
+  },
+  {
+   "race": "2026-r10-archive.txt",
+   "circuit": "Spa-Francorchamps",
+   "laps": 700,
+   "lap_sd": 0.5418412500774653,
+   "lag1": 0.3085456404907142,
+   "long_run_sd": 0.7453920259439193,
+   "decision_laps": 6,
+   "cars": 73,
+   "pace_error_sd_raw": 0.38910693755737347,
+   "pace_error_sd": 0.3026251337345406
+  },
+  {
+   "race": "2026-hungary-archive.txt",
+   "circuit": "Hungaroring",
+   "laps": 1267,
+   "lap_sd": 0.6317831676361454,
+   "lag1": 0.2930098712116893,
+   "long_run_sd": 0.8544020784071656,
+   "decision_laps": 12,
+   "cars": 208,
+   "pace_error_sd_raw": 0.43645664373030807,
+   "pace_error_sd": 0.32824910939435015
+  },
+  {
+   "race": "2026-netherlands-archive.txt",
+   "circuit": "Zandvoort",
+   "laps": 1092,
+   "lap_sd": 0.6142217506616839,
+   "lag1": 0.3146111674432092,
+   "long_run_sd": 0.8506586806034188,
+   "decision_laps": 11,
+   "cars": 152,
+   "pace_error_sd_raw": 0.50787661733986,
+   "pace_error_sd": 0.4113840402714267
+  },
+  {
+   "race": "2026-italy-race.txt",
+   "circuit": "Monza",
+   "laps": 877,
+   "lap_sd": 0.5341688365055469,
+   "lag1": 0.31972779146540115,
+   "long_run_sd": 0.7440110134252629,
+   "decision_laps": 6,
+   "cars": 74,
+   "pace_error_sd_raw": 0.3952361166088834,
+   "pace_error_sd": 0.3138748083388265
+  },
+  {
+   "race": "2026-r14-archive.txt",
+   "circuit": "Madring",
+   "laps": 967,
+   "lap_sd": 0.766991740605336,
+   "lag1": 0.4473155753404894,
+   "long_run_sd": 1.2411769231067444,
+   "decision_laps": 8,
+   "cars": 107,
+   "pace_error_sd_raw": 0.36387854700139194,
+   "pace_error_sd": 0.0
+  },
+  {
+   "race": "2026-baku-race.txt",
+   "circuit": "Baku",
+   "laps": 765,
+   "lap_sd": 0.5578418801197553,
+   "lag1": 0.25076700335433155,
+   "long_run_sd": 0.7207603306510926,
+   "decision_laps": 2,
+   "cars": 15,
+   "pace_error_sd_raw": 0.2743962068629421,
+   "pace_error_sd": 0.03285790651778659
+  },
+  {
+   "race": "2026-r16-race.txt",
+   "circuit": "Kuala Lumpur",
+   "laps": 536,
+   "lap_sd": 0.6515857756683809,
+   "lag1": 0.4872637752607862,
+   "long_run_sd": 1.1097332390002574,
+   "decision_laps": 6,
+   "cars": 29,
+   "pace_error_sd_raw": 0.699934368170235,
+   "pace_error_sd": 0.5760926788764792
+  },
+  {
+   "race": "2026-singapore-archive.txt",
+   "circuit": "Singapore",
+   "laps": 1059,
+   "lap_sd": 0.7218310649243258,
+   "lag1": 0.38781811604224714,
+   "long_run_sd": 1.0868299751853203,
+   "decision_laps": 10,
+   "cars": 160,
+   "pace_error_sd_raw": 0.512418943621847,
+   "pace_error_sd": 0.35401151373265805
+  },
+  {
+   "race": "2026-mexico-city-race.txt",
+   "circuit": "Mexico City",
+   "laps": 1067,
+   "lap_sd": 0.43808759364893934,
+   "lag1": 0.29379069328688834,
+   "long_run_sd": 0.5929611603793141,
+   "decision_laps": 12,
+   "cars": 188,
+   "pace_error_sd_raw": 0.3700102279544574,
+   "pace_error_sd": 0.3026062862467605
+  },
+  {
+   "race": "2026-sao-paulo-race.txt",
+   "circuit": "Interlagos",
+   "skipped": "no usable end-of-race fit"
+  },
+  {
+   "race": "2026-las-vegas-race.txt",
+   "circuit": "Las Vegas",
+   "laps": 782,
+   "lap_sd": 0.6639865322526013,
+   "lag1": 0.281932099416277,
+   "long_run_sd": 0.88717444849073,
+   "decision_laps": 5,
+   "cars": 72,
+   "pace_error_sd_raw": 0.9283160283586431,
+   "pace_error_sd": 0.8782050145793117
+  },
+  {
+   "race": "2026-yas-marina-race.txt",
+   "circuit": "Yas Marina Circuit",
+   "laps": 997,
+   "lap_sd": 0.4688102091773605,
+   "lag1": 0.38369539427987737,
+   "long_run_sd": 0.7024567688280557,
+   "decision_laps": 10,
+   "cars": 167,
+   "pace_error_sd_raw": 0.3796723178926749,
+   "pace_error_sd": 0.2943561715063501
+  }
+ ]
+}

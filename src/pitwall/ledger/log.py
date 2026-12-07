@@ -175,6 +175,11 @@ class Forecast:
     # built from this file, so an unmarked replay would put a thousand rows made
     # against a known result underneath the project's most persuasive artifact.
     source: str = "live"
+    # The median finishing position across the simulations. `expected_position`
+    # is a mean, and absolute error rewards a median: a car with even odds of P3
+    # or P9 has a mean of 6, a place it was never going to finish. Absent on rows
+    # from before December 2026.
+    median_position: float | None = None
 
     @property
     def horizon_lap(self) -> int:

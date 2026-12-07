@@ -96,6 +96,12 @@ class SimConfig:
 
     # Residual lap-time scatter, from the pace fit.
     lap_noise: float = 0.7
+    # How wrong each car's fitted pace may be, s/lap: drawn once per car per
+    # simulated race and held for the rest of it. The fit's driver pace is an
+    # estimate, and treating it as exact moves cars about the order with more
+    # confidence than the estimate supports. Zero is the simulation as it was
+    # until December 2026.
+    pace_sd: float = 0.0
 
     # Following closer than this is not possible without passing.
     min_gap: float = 0.8
@@ -308,6 +314,10 @@ def simulate(
         jitter = rng.integers(-cfg.rival_pit_jitter, cfg.rival_pit_jitter + 1, size=n_sims)
         planned[:, i] = np.clip(entry.planned_pit + jitter, from_lap, total_laps)
 
+    # Drawn only when asked for, so a configuration without it consumes the
+    # random stream exactly as it did before it existed.
+    pace_error = rng.normal(0.0, cfg.pace_sd, size=(n_sims, n_cars)) if cfg.pace_sd > 0 else 0.0
+
     # Neutralised at all, and of those, by a VSC rather than a safety car.
     sc_active = np.zeros(n_sims, dtype=bool)
     vsc_active = np.zeros(n_sims, dtype=bool)
@@ -335,6 +345,7 @@ def simulate(
         # --- lap time ---
         green_pace = (
             base[None, :]
+            + pace_error
             + lap_trend[lap - from_lap]
             + offset[compound]
             + degradation[compound] * age
@@ -423,12 +434,21 @@ def simulate(
     )
 
 
+# How wrong a car's fitted pace is, relative to the field, over the next ten
+# laps: the median across 16 races of 2026 (`scripts/measure_pace_noise.py`,
+# `reports/pace-noise.json`), with the share a ten-lap mean of lap noise would
+# give on its own taken out. On the season benchmark it improves top-3 Brier by
+# 3.4% and points by 1.7%, each interval clear of zero, and moves no pit call.
+PACE_ERROR_SD = 0.31
+
+
 def tuned(
     config: SimConfig,
     circuit: str,
     *,
     overtaking: OvertakingModel | None = None,
     neutralisation: NeutralisationModel | None = None,
+    pace_error: float | None = None,
 ) -> SimConfig:
     """The configuration for one race, with the measured numbers in place.
 
@@ -448,6 +468,8 @@ def tuned(
             vsc_end_chance=neutralisation.vsc_end_chance,
             vsc_share=neutralisation.vsc_share_for(circuit),
         )
+    if pace_error is not None:
+        changes["pace_sd"] = pace_error
     return replace(config, **changes)
 
 
@@ -493,10 +515,26 @@ def entries_from_state(state, pace: PaceFit) -> list[CarEntry]:
 
     Elapsed times are therefore forced to be non-decreasing down the order: a
     car classified P4 can never be simulated ahead of P3.
+
+    **Cars that are out are not on the grid.** Until December 2026 they were: a
+    car stopped on track stayed in the running order with its fitted pace, was
+    placed just behind the last runner, and was simulated overtaking cars that
+    were still racing. One in eight entries across five 2026 races was such a
+    car. Worse, a car out before it had a clean lap had no fitted pace and was
+    given 0.0 s a lap - at Mexico City the live engine gave a retired Alonso a
+    3.5% chance of winning. The flags are current, not sticky: a car repaired in
+    the garage and sent back out is on the grid again from the lap it returns.
+
+    A running car the fit has no pace for - every lap so far filtered out - takes
+    the field's median, which says nothing about it either way.
     """
     from pitwall.laps.records import parse_interval, parse_laps_down
 
-    cars = [c for c in state.running_order() if c.tla or c.number]
+    cars = [
+        c for c in state.running_order() if (c.tla or c.number) and not (c.retired or c.stopped)
+    ]
+    fitted = sorted(pace.driver_pace.values())
+    typical = fitted[len(fitted) // 2] if fitted else 0.0
     entries: list[CarEntry] = []
     last = 0.0
 
@@ -522,7 +560,7 @@ def entries_from_state(state, pace: PaceFit) -> list[CarEntry]:
             CarEntry(
                 driver=car.number,
                 tla=car.tla or car.number,
-                base_pace=pace.driver_pace.get(car.number, 0.0),
+                base_pace=pace.driver_pace.get(car.number, typical),
                 compound=car.compound,
                 tyre_age=car.tyre_age,
                 stops=car.pit_count,

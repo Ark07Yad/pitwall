@@ -4,6 +4,45 @@ Running notes on what was built, what broke, and what the data taught me.
 
 ---
 
+## 2026-12-07 — A season benchmark, and the cars that were never taken off the grid
+
+**Why a benchmark.** The live scorecard mixes a dozen engine versions with whichever laps and races
+each one happened to see. `scripts/season_benchmark.py` replays the 17 complete 2026 recordings
+through one engine. It forecasts the whole field every second lap, makes a pit call for every third
+car, and compares two versions race by race with bootstrap intervals over races.
+
+**My first guess was wrong.** I thought expected positions lost to "order holds" because the lap
+noise was too wide. The simulation was in fact under-dispersed: measured lap scatter is 0.60 s
+(lag-1 +0.31), while the simulation uses 0.7 s, and widening it to 0.85 s changed nothing. The gap
+came from something else entirely.
+
+**Ghost cars.** `entries_from_state` kept retired cars and cars stopped on track. A car the pace fit
+had not seen got a base pace of 0.0 s, faster than anything on the road. That was 110 of 924
+entries in a sample, about one in eight. Live, a retired Alonso had p_win 0.035 and p_points 0.12
+at Mexico City. The flags are current, not sticky: Albon at Catalunya was flagged on laps 39-45 and
+then raced again, so the fix reads each lap's state rather than remembering a retirement. Retired
+and stopped cars are now dropped, and a running car with no fit gets the field median. In the
+benchmark, mean position error went from 1.55 against a baseline of 1.42 (a loss) to 1.55 against
+1.63 (a win). The baseline moved, not the model: the ghost rows were the baseline's free points.
+
+**The live ledger is left as written.** The scorecard now drops forecasts made at or after the
+first lap of a car's final run out of the race, which is 517 rows. Live position error goes from
+1.60 against 1.37 to 1.60 against 1.60. Mexico City (1.73 against 1.78) and Abu Dhabi (1.43
+against 1.50) now beat the baseline.
+
+**Pace error.** `scripts/measure_pace_noise.py` puts the persistent error, a car's pace relative to
+the field over ten-lap windows against the fit, at 0.31 s (median over 17 races). It is drawn once
+per car per run. At 0 the random stream is unchanged, so old results reproduce. Top-3 Brier
+0.0525 to 0.0507 (CI [-0.0041, -0.0001], better in 11 of 17 races), points 0.0890 to 0.0875.
+Position error and pit calls don't move (40 of 133 "stop soon" followed against 38 of 134). It is
+on by default; `--hand-set-dynamics` turns it off.
+
+**Median.** Forecast rows now carry `median_position` beside the mean, and the scorecard grades
+both once there are live rows that have it. In the benchmark the median beats the mean by 0.04
+places.
+
+---
+
 ## 2026-12-06 (evening) — Dirty air, fitted rather than filtered; and a correction
 
 **The 25 November entry was wrong about what this would buy.** It said the traffic filter threw

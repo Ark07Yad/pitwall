@@ -208,3 +208,72 @@ def test_a_stop_and_a_red_flag_change_a_lap_apart_stay_two():
 )
 def test_stop_agreement(call, stops, expected):
     assert stop_agreement(call, stops, window=3) == expected
+
+
+# -- forecasts for cars already out ------------------------------------------
+
+
+def test_forecasts_for_a_car_already_out_are_not_scored(tmp_path):
+    """Until 7 December 2026 the engine simulated cars that were out as running.
+
+    "Where will a retired car finish" is not a forecast, and the baseline gets
+    it right for free, so those rows are left out - from the lap the car went
+    out, and not before it.
+    """
+    predictions = tmp_path / "predictions"
+    predictions.mkdir()
+    rows = [
+        {
+            "lap": lap,
+            "driver": driver,
+            "position": pos,
+            "expected_position": pos,
+            "p_win": 0.0,
+            "p_top3": 0.0,
+            "p_points": 0.0,
+            "source": "live",
+        }
+        for lap in (10, 20, 30)
+        for driver, pos in (("1", 1), ("2", 2))
+    ]
+    (predictions / "x-forecasts.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+    results = tmp_path / "results.json"
+    results.write_text(
+        json.dumps(
+            {"x": {"round": 1, "name": "X", "finish": {"1": 1, "2": 2}, "out_from": {"2": 20}}}
+        )
+    )
+
+    races, _ = scorecard.load(results, predictions)
+
+    assert races[0].dropped_out == 2
+    assert {(r["lap"], r["driver"]) for r in races[0].forecasts} == {
+        (10, "1"),
+        (20, "1"),
+        (30, "1"),
+        (10, "2"),
+    }
+
+
+def test_results_without_out_laps_keep_every_forecast(tmp_path):
+    """A result written before out laps were recorded drops nothing."""
+    predictions = tmp_path / "predictions"
+    predictions.mkdir()
+    row = {
+        "lap": 10,
+        "driver": "1",
+        "position": 1,
+        "expected_position": 1.0,
+        "p_win": 1.0,
+        "p_top3": 1.0,
+        "p_points": 1.0,
+        "source": "live",
+    }
+    (predictions / "x-forecasts.jsonl").write_text(json.dumps(row))
+    results = tmp_path / "results.json"
+    results.write_text(json.dumps({"x": {"round": 1, "name": "X", "finish": {"1": 1}}}))
+
+    races, _ = scorecard.load(results, predictions)
+
+    assert races[0].dropped_out == 0
+    assert len(races[0].forecasts) == 1

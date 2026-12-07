@@ -291,6 +291,12 @@ Running each future against a *sampled* opponent policy rather than one fixed as
 turns this from a single-agent toy into something defensible. The output is then a distribution
 over finishing positions that already integrates over rival behaviour.
 
+> **What was built (December 2026).** None of the four policies. Until 7 December no rival stopped
+> at all in the simulation. What replaced that is one measured hazard rather than four hand-written
+> policies: the odds of each car pitting on each lap, fitted on 3,128 dry stops from 2022-26, with
+> covering as one of its terms - and measured at 1.45x the odds, not "what teams mostly do".
+> See `src/pitwall/models/rival_stops.py` and the README's "When the other cars stop".
+
 ---
 
 ## 6. Evaluation — the part that makes it credible

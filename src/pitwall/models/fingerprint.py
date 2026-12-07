@@ -100,6 +100,7 @@ def model_terms(
     degradation: Any = None,
     overtaking: Any = None,
     neutralisation: Any = None,
+    rivals: Any = None,
 ) -> list[str]:
     """The model parameters that reach a decision, as readable `key=value` terms.
 
@@ -157,6 +158,12 @@ def model_terms(
             f"/{_round(neutralisation.sc_end_chance)}/{_round(neutralisation.vsc_end_chance)}"
             f"/{_round(neutralisation.vsc_share_for(circuit))}"
         )
+    # December 2026, on the same terms.
+    if rivals is not None:
+        terms.append(
+            f"rs={_round(rivals.circuit_offset.get(key, 0.0))}/{_flat(rivals.coefficients)}"
+            f"/{rivals.n_races}"
+        )
     return terms
 
 
@@ -204,6 +211,7 @@ def model_fingerprint(
     degradation: Any = None,
     overtaking: Any = None,
     neutralisation: Any = None,
+    rivals: Any = None,
     code: str | None = None,
 ) -> str:
     """A short, stable id for the model that made a call: `<commit>/<params>`.
@@ -220,6 +228,7 @@ def model_fingerprint(
         degradation=degradation,
         overtaking=overtaking,
         neutralisation=neutralisation,
+        rivals=rivals,
     )
     digest = hashlib.sha256("|".join(terms).encode("utf-8")).hexdigest()[:8]
     return f"{code if code is not None else code_version()}/{digest}"

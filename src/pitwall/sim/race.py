@@ -28,8 +28,12 @@ what a stop under it costs are measured (`models/neutralisation.py`); until
 November 2026 every one was a full safety car bunching the field once, on the
 lap it came out.
 
-**Rivals are not static.** Their stops are sampled from a policy distribution,
-so the answer accounts for the possibility that they cover, or attack.
+**Rivals stop.** Given a `RivalStopModel`, every car without a fixed plan
+stops when the measured odds say it would: by tyre, tyre age, stops made, race
+distance left and whether the race is neutralised, and more readily on the lap
+after the car behind it pitted. Until December 2026 no car but the one being
+advised ever stopped, so a car that had not yet pitted was simulated to the flag
+without paying for its stop.
 """
 
 from __future__ import annotations
@@ -44,6 +48,7 @@ from pitwall.models.neutralisation import NeutralisationModel
 from pitwall.models.overtaking import OvertakingModel
 from pitwall.models.pace import PaceFit
 from pitwall.models.pit_loss import PitLossModel
+from pitwall.models.rival_stops import RivalStopModel
 from pitwall.models.safety_car import HazardModel
 from pitwall.state.models import Compound
 
@@ -75,6 +80,9 @@ class CarEntry:
     # Lap this car is expected to pit next; None means it is not planning to.
     planned_pit: int | None = None
     planned_compound: Compound = Compound.HARD
+    # The car's stops are decided for it - the car being advised, whose options
+    # are being compared - rather than drawn from a rival model.
+    plan_fixed: bool = False
 
 
 @dataclass(frozen=True)
@@ -118,10 +126,8 @@ class SimConfig:
     # Spacing the field is bunched to behind the safety car.
     sc_gap: float = 1.6
 
-    # Spread on when rivals actually take their planned stop.
+    # Spread on when a car with a planned stop actually takes it.
     rival_pit_jitter: int = 3
-    # Chance a rival reacts to our stop by covering it on the next lap.
-    rival_cover_chance: float = 0.35
 
     # Retirement risk is far lower behind a safety car: the field is crawling in
     # single file, which is when cars are least likely to be lost.
@@ -262,8 +268,14 @@ def simulate(
     fuel: FuelModel | None = None,
     pit_loss: PitLossModel | None = None,
     config: SimConfig | None = None,
+    rivals: RivalStopModel | None = None,
 ) -> SimResult:
-    """Run the race from `from_lap` to the flag, `config.n_sims` times."""
+    """Run the race from `from_lap` to the flag, `config.n_sims` times.
+
+    With `rivals`, every car whose plan is not fixed and that is on a slick
+    tyre stops when the model says it would. Without, only planned stops are
+    made, which is what this did until December 2026.
+    """
     cfg = config or SimConfig()
     if not entries:
         raise ValueError("no cars to simulate")
@@ -314,6 +326,19 @@ def simulate(
         jitter = rng.integers(-cfg.rival_pit_jitter, cfg.rival_pit_jitter + 1, size=n_sims)
         planned[:, i] = np.clip(entry.planned_pit + jitter, from_lap, total_laps)
 
+    # Cars whose stops the rival model decides. A car on an intermediate or wet
+    # tyre is left alone: when it changes is the weather's call, not a strategy.
+    free = np.array(
+        [
+            e.planned_pit is None and not e.plan_fixed and e.compound in RACING_COMPOUNDS
+            for e in entries
+        ]
+    )
+    modelled = rivals is not None and bool(free.any())
+    # Cars whose immediate follower, within reach, pitted on the lap before.
+    covering = np.zeros((n_sims, n_cars), dtype=bool)
+    sim_rows = np.arange(n_sims)[:, None]
+
     # Drawn only when asked for, so a configuration without it consumes the
     # random stream exactly as it did before it existed.
     pace_error = rng.normal(0.0, cfg.pace_sd, size=(n_sims, n_cars)) if cfg.pace_sd > 0 else 0.0
@@ -360,6 +385,30 @@ def simulate(
 
         # --- pit stops ---
         pitting = (planned == lap) & (planned >= 0)
+        if modelled and lap < total_laps:
+            chance = rivals.probability(
+                compound=compound,
+                age=age,
+                stops=stops,
+                lap=lap,
+                total_laps=total_laps,
+                safety_car=(sc_active & ~vsc_active)[:, None],
+                vsc=vsc_active[:, None],
+                covering=covering,
+                circuit=circuit,
+            )
+            drawn = free[None, :] & ~retired & (rng.random((n_sims, n_cars)) < chance)
+            planned_compound = np.where(
+                drawn, rivals.next_compound(compound, stops, total_laps - lap), planned_compound
+            )
+            pitting = pitting | drawn
+            # The car directly ahead of one that stops now, if it is close
+            # enough to be undercut, is the car that may respond next lap.
+            ahead, behind = order_before[:, :-1], order_before[:, 1:]
+            close = np.take_along_axis(elapsed, behind, 1) - np.take_along_axis(elapsed, ahead, 1)
+            trigger = np.take_along_axis(pitting, behind, 1) & (close < rivals.cover_gap)
+            covering = np.zeros((n_sims, n_cars), dtype=bool)
+            covering[sim_rows, ahead] = trigger
         if pitting.any():
             if pit_loss is not None:
                 cost = pit_loss.sample(rng, circuit, (n_sims, n_cars))

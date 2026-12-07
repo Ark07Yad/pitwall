@@ -11,9 +11,11 @@ still and lets the engine vary:
     python scripts/season_benchmark.py --label noise-0.5 --set lap_noise=0.5
     python scripts/season_benchmark.py --compare engine noise-0.5
 
-The configuration is the one the engine ships: measured dynamics and the
-measured pace error (`PACE_ERROR_SD`). `--set pace_sd=0` is the engine as it
-was before 7 December 2026.
+The configuration is the one the engine ships: measured dynamics, the measured
+pace error (`PACE_ERROR_SD`) and the fitted rival stops. `--no-rivals` and
+`--set pace_sd=0` take each back to the engine as it was on the morning of 7
+December 2026; `--rivals MODEL` swaps in another fit, such as one that leaves
+the season being scored out of it.
 
 Every complete 2026 race recording on this machine - seventeen circuits, one
 recording each - is folded once, and on every `--every`th lap where the engine
@@ -94,9 +96,9 @@ def _parse_overrides(pairs: list[str]) -> dict[str, Any]:
     return out
 
 
-def replay(job: tuple[str, int, int, dict[str, Any], bool]) -> list[dict[str, Any]]:
+def replay(job: tuple[str, int, int, dict[str, Any], bool, str | None]) -> list[dict[str, Any]]:
     """Every forecast and call for one recording, made as the live engine makes them."""
-    name, every, sims, overrides, dirty_air = job
+    name, every, sims, overrides, dirty_air, rival_path = job
     from pitwall.feed.replay import read_events
     from pitwall.laps import CleanLapConfig, LapCollector, filter_laps, stop_laps
     from pitwall.ledger.log import prediction_from
@@ -113,6 +115,7 @@ def replay(job: tuple[str, int, int, dict[str, Any], bool]) -> list[dict[str, An
         load_history,
         load_overtaking,
         load_pit_loss,
+        load_rival_stops,
         load_stops,
         neutralisation_index,
     )
@@ -135,6 +138,7 @@ def replay(job: tuple[str, int, int, dict[str, Any], bool]) -> list[dict[str, An
     overtaking = fit_overtaking(load_overtaking("data/history/overtaking.json"))
     neutralisation = fit_neutralisation(load_stops("data/history/neutralised_stops.json"), history)
     lap_filter = CleanLapConfig(exclude_traffic=not dirty_air)
+    rivals = load_rival_stops(rival_path) if rival_path else None
 
     path = RAW / name
     collector = LapCollector()
@@ -189,6 +193,7 @@ def replay(job: tuple[str, int, int, dict[str, Any], bool]) -> list[dict[str, An
             attrition=attrition,
             pit_loss=pit_loss,
             config=config,
+            rivals=rivals,
         )
         held = {e.driver: i + 1 for i, e in enumerate(sorted(entries, key=lambda e: e.elapsed))}
         for index, driver in enumerate(result.drivers):
@@ -223,6 +228,7 @@ def replay(job: tuple[str, int, int, dict[str, Any], bool]) -> list[dict[str, An
                 attrition=attrition,
                 pit_loss=pit_loss,
                 config=config,
+                rivals=rivals,
             )
             row = dataclasses.asdict(
                 prediction_from(rec, session=name, circuit=circuit, total_laps=total)
@@ -347,6 +353,15 @@ def main() -> int:
     parser.add_argument("--every", type=int, default=2, help="forecast every Nth lap")
     parser.add_argument("--sims", type=int, default=1500)
     parser.add_argument("--no-dirty-air", action="store_true")
+    parser.add_argument(
+        "--rivals",
+        default="data/history/rival_stops.json",
+        metavar="MODEL",
+        help="the fitted rival stop model every other car stops by",
+    )
+    parser.add_argument(
+        "--no-rivals", action="store_true", help="no car but the one being advised stops"
+    )
     parser.add_argument("--races", default="", help="comma-separated recordings, default all")
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--compare", nargs=2, metavar=("BASE", "OTHER"))
@@ -362,11 +377,16 @@ def main() -> int:
         parser.error("give --label for a run, or --compare BASE OTHER")
 
     overrides = _parse_overrides(args.set)
+    if args.no_rivals:
+        args.rivals = None
     wanted = [r.strip() for r in args.races.split(",") if r.strip()] or SEASON
     present = [name for name in wanted if (RAW / name).exists()]
     for name in sorted(set(wanted) - set(present)):
         print(f"  {name}: not on this machine, skipped", file=sys.stderr)
-    jobs = [(name, args.every, args.sims, overrides, not args.no_dirty_air) for name in present]
+    jobs = [
+        (name, args.every, args.sims, overrides, not args.no_dirty_air, args.rivals)
+        for name in present
+    ]
     rows: list[dict[str, Any]] = []
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         for own in pool.map(replay, jobs):
@@ -382,6 +402,7 @@ def main() -> int:
         "every": args.every,
         "sims": args.sims,
         "dirty_air": not args.no_dirty_air,
+        "rivals": args.rivals,
         **score(rows),
     }
     REPORTS.mkdir(parents=True, exist_ok=True)

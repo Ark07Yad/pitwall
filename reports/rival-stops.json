@@ -1,0 +1,177 @@
+{
+ "races": 95,
+ "car_laps": 101915,
+ "stops": 3128,
+ "stops_per_car": {
+  "observed": 1.673,
+  "implied": 1.678
+ },
+ "odds": {
+  "safety_car": {
+   "odds": 28.92,
+   "ci": [
+    17.51,
+    59.1
+   ]
+  },
+  "vsc": {
+   "odds": 8.02,
+   "ci": [
+    6.25,
+    10.79
+   ]
+  },
+  "covering": {
+   "odds": 1.45,
+   "ci": [
+    1.0,
+    1.71
+   ]
+  },
+  "safety_car, not yet stopped": {
+   "odds": 18.7,
+   "ci": [
+    11.33,
+    35.26
+   ]
+  }
+ },
+ "calibration": [
+  {
+   "cut": "all dry laps",
+   "car_laps": 101915,
+   "observed": 3128,
+   "predicted": 3137.6
+  },
+  {
+   "cut": "green",
+   "car_laps": 95323,
+   "observed": 2367,
+   "predicted": 2377.1
+  },
+  {
+   "cut": "safety car",
+   "car_laps": 4370,
+   "observed": 531,
+   "predicted": 530.7
+  },
+  {
+   "cut": "safety car, not yet stopped",
+   "car_laps": 1251,
+   "observed": 196,
+   "predicted": 196.0
+  },
+  {
+   "cut": "VSC",
+   "car_laps": 2222,
+   "observed": 230,
+   "predicted": 229.8
+  },
+  {
+   "cut": "not yet stopped, past 60%",
+   "car_laps": 835,
+   "observed": 126,
+   "predicted": 128.5
+  },
+  {
+   "cut": "stopped once, green",
+   "car_laps": 42194,
+   "observed": 802,
+   "predicted": 760.6
+  },
+  {
+   "cut": "car behind just pitted, close",
+   "car_laps": 1432,
+   "observed": 107,
+   "predicted": 107.0
+  },
+  {
+   "cut": "race 0%-10%",
+   "car_laps": 8548,
+   "observed": 89,
+   "predicted": 102.9
+  },
+  {
+   "cut": "race 10%-20%",
+   "car_laps": 11020,
+   "observed": 359,
+   "predicted": 339.4
+  },
+  {
+   "cut": "race 20%-30%",
+   "car_laps": 10768,
+   "observed": 478,
+   "predicted": 484.8
+  },
+  {
+   "cut": "race 30%-40%",
+   "car_laps": 10793,
+   "observed": 429,
+   "predicted": 433.4
+  },
+  {
+   "cut": "race 40%-50%",
+   "car_laps": 11016,
+   "observed": 399,
+   "predicted": 390.7
+  },
+  {
+   "cut": "race 50%-60%",
+   "car_laps": 10179,
+   "observed": 404,
+   "predicted": 422.5
+  },
+  {
+   "cut": "race 60%-70%",
+   "car_laps": 10411,
+   "observed": 427,
+   "predicted": 421.2
+  },
+  {
+   "cut": "race 70%-80%",
+   "car_laps": 10108,
+   "observed": 323,
+   "predicted": 304.1
+  },
+  {
+   "cut": "race 80%-90%",
+   "car_laps": 10115,
+   "observed": 97,
+   "predicted": 118.4
+  },
+  {
+   "cut": "race 90%-100%",
+   "car_laps": 8957,
+   "observed": 123,
+   "predicted": 120.2
+  }
+ ],
+ "circuit_offset": {
+  "Austin": -0.0033,
+  "Baku": -0.1975,
+  "Barcelona": 0.4191,
+  "Budapest": 0.128,
+  "Imola": -0.2606,
+  "Jeddah": -0.2934,
+  "Las Vegas": 0.4748,
+  "Le Castellet": -0.0212,
+  "Lusail": 0.2858,
+  "Madrid": -0.1806,
+  "Marina Bay": -0.6477,
+  "Melbourne": -0.1451,
+  "Mexico City": -0.7431,
+  "Miami": -0.4814,
+  "Monaco": -0.498,
+  "Montr\u00e9al": -0.2514,
+  "Monza": -0.3149,
+  "Sakhir": 0.7743,
+  "Shanghai": 0.128,
+  "Silverstone": -0.1871,
+  "Spa-Francorchamps": 0.8629,
+  "Spielberg": 0.4162,
+  "Suzuka": 0.3531,
+  "S\u00e3o Paulo": -0.253,
+  "Yas Island": 0.4152,
+  "Zandvoort": -0.0983
+ }
+}

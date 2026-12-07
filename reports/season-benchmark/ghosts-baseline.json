@@ -625,5 +625,6 @@
    "base_rate": 0.11016949152542373
   }
  },
- "note": "before 7 Dec 2026 fix: retired and stopped cars still simulated"
+ "note": "before 7 Dec 2026 fix: retired and stopped cars still simulated",
+ "rivals": null
 }

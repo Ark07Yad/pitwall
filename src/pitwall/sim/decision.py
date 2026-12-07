@@ -35,6 +35,7 @@ import numpy as np
 from pitwall.models.attrition import AttritionModel
 from pitwall.models.pace import PaceFit
 from pitwall.models.pit_loss import PitLossModel
+from pitwall.models.rival_stops import RivalStopModel
 from pitwall.models.safety_car import HazardModel
 from pitwall.sim.race import CarEntry, SimConfig, simulate
 from pitwall.state.models import Compound
@@ -172,8 +173,13 @@ def evaluate_actions(
     compounds: tuple[Compound, ...] = DEFAULT_COMPOUNDS,
     delays: tuple[int, ...] = DEFAULT_DELAYS,
     config: SimConfig | None = None,
+    rivals: RivalStopModel | None = None,
 ) -> Recommendation:
-    """Simulate every candidate stop and rank them by expected finish."""
+    """Simulate every candidate stop and rank them by expected finish.
+
+    Our car's stops are the option being tried; with `rivals`, every other car
+    stops when the measured odds say it would.
+    """
     cfg = config or SimConfig()
     index = next((i for i, e in enumerate(entries) if e.driver == our_driver), None)
     if index is None:
@@ -190,7 +196,9 @@ def evaluate_actions(
             final_age = entries[index].tyre_age + (total_laps - from_lap)
         extrapolated = pace.extrapolating(compound, final_age)
 
-        ours = replace(entries[index], planned_pit=planned_pit, planned_compound=compound)
+        ours = replace(
+            entries[index], planned_pit=planned_pit, planned_compound=compound, plan_fixed=True
+        )
         grid = list(entries)
         grid[index] = ours
 
@@ -207,6 +215,7 @@ def evaluate_actions(
             attrition=attrition,
             pit_loss=pit_loss,
             config=cfg,
+            rivals=rivals,
         )
         positions = result.positions[:, index]
         values, counts = np.unique(positions, return_counts=True)
@@ -282,6 +291,7 @@ def undercut_threats(
     window: float = 4.0,
     our_pit_lap: int | None = None,
     config: SimConfig | None = None,
+    rivals: RivalStopModel | None = None,
 ) -> list[UndercutThreat]:
     """Which cars behind could jump us by stopping now, and how likely.
 
@@ -299,7 +309,7 @@ def undercut_threats(
     if index is None:
         raise ValueError(f"{our_driver} is not in the entry list")
 
-    ours = entries[index]
+    ours = replace(entries[index], plan_fixed=True)
     if our_pit_lap is not None:
         ours = replace(ours, planned_pit=our_pit_lap)
     threats: list[UndercutThreat] = []
@@ -322,6 +332,7 @@ def undercut_threats(
             attrition=attrition,
             pit_loss=pit_loss,
             config=cfg,
+            rivals=rivals,
         )
         threats.append(
             UndercutThreat(

@@ -4,6 +4,44 @@ Running notes on what was built, what broke, and what the data taught me.
 
 ---
 
+## 2026-12-07 (afternoon) — Rivals never stopped
+
+**The task was to measure two hand-set rival numbers, and measuring them found that neither was
+used as the README said.** `rival_cover_chance` (35%) wasn't read anywhere. `rival_pit_jitter`
+only applied to cars with a planned stop, and the only such cars were the one being advised and the
+one car in an undercut check. `entries_from_state` gave every rival `planned_pit=None`. So in every
+forecast and pit call since the simulation was written on 28 July, no rival ever stopped. A car that hadn't
+pitted ran to the flag without paying the ~22 s. The README said rivals were "sampled from a
+policy distribution". That was written to the plan, not to the code, and nobody checked it against
+the code. It has been corrected.
+
+**What replaced it.** A per-lap stop hazard, fitted on every dry car-lap of 2022–26 in the FastF1
+cache: 3,128 stops in 101,915 car-laps across 95 races. A quadratic in race distance put 60% too
+many stops in the first tenth of a race and 80% too many in the ninth. Piecewise-linear terms,
+separate before and after the first stop, fixed that: every tenth is now within about 20 stops.
+The undamped Newton fit diverged on bootstrap resamples, so the steps are now halved. Covering is
+×1.45 [1.0, 1.7], and the car ahead of one that has just pitted stops next lap 7.5% of the time,
+not 35%. A safety car is ×29.
+
+**Two bugs in my own code, caught before they shipped.**
+- The per-lap lookup table had its first-stint and later-stint rows swapped. A smoke test's stop
+  probabilities moved when only the speed should have, and there is now a test that compares the
+  table against the direct calculation.
+- That same test first failed on its own mistake: it looked up the circuit under a raw name rather
+  than the normalised key.
+
+**Benchmark, with the model fitted on 2022–25 only so the 2026 races are out of sample.**
+- Top-3 Brier 0.0507 to 0.0449 (CI [−0.0122, −0.0008], 11 of 17 races).
+- Median position error 1.51 to 1.45, interval touching zero. Win Brier no better.
+- Decisive "stop soon" calls 133 to 198 at the same 29–30% hit rate: 58 followed, up from 40.
+- Biggest gain at Madring (position error 1.18 to 0.59); small losses in processional races.
+- The model fitted through 2026, which is what ships, scores the same to the fourth decimal
+  (top-3 Brier 0.0449 both ways), so the in-sample 2026 races aren't doing the work.
+
+On by default; `--no-rivals` restores the old behaviour.
+
+---
+
 ## 2026-12-07 — A season benchmark, and the cars that were never taken off the grid
 
 **Why a benchmark.** The live scorecard mixes a dozen engine versions with whichever laps and races

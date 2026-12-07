@@ -41,7 +41,7 @@ Pitwall is built around that difference.
 |---|---|---|
 | Timing | Offline, post-race | Real-time, under a latency budget |
 | Output | "Who will win?" | "Pit now, or lap +3?" |
-| Rivals | Assumed static | Modelled as reactive agents |
+| Rivals | Assumed static | Stop when 3,128 real stops say they would, safety cars and covering included |
 | Validation | Often none | Pre-registered calls, scored on calibration |
 
 ---
@@ -277,9 +277,13 @@ Three things carry the realism. **Track position is enforced** — cars cannot p
 other, so a quick car stuck in a train stays stuck, which is what makes an undercut work, and how
 hard it is to get past is measured per circuit. **Safety cars compress the field**, collapsing a
 twenty-second lead and turning a stop under one into lost places rather than lost time; a VSC
-does neither. **Rivals are not static** — their stops are sampled from a policy distribution, so
-the answer accounts for them covering or attacking. The passing and safety-car numbers are
-described under [Passing, and what a safety car does to a stop](#passing-and-what-a-safety-car-does-to-a-stop).
+does neither. **Rivals stop** — every other car pits when a model fitted on 3,128 real stops says
+it would, by tyre, stint, race distance, safety car and whether the car behind just pitted. Until
+December 2026 this paragraph said rivals were "sampled from a policy distribution". They were not:
+no car but the one being advised ever stopped, and the 35% cover chance in the configuration was
+read by nothing. See [When the other cars stop](#when-the-other-cars-stop). The passing and
+safety-car numbers are described under
+[Passing, and what a safety car does to a stop](#passing-and-what-a-safety-car-does-to-a-stop).
 
 The suite asserts textbook dynamics rather than just unit behaviour: starting ahead is worth
 something, a faster car is held up behind a slower one, safety cars erase a large lead, and the
@@ -617,6 +621,11 @@ followed, against 38 of 134 before, on a 10% base rate. Raising lap noise to 0.8
 changed nothing, so it stays at 0.7. `--hand-set-dynamics` turns the pace error off along with the
 other measured constants.
 
+Later the same day, measuring the rival model showed that no rival had ever stopped in the
+simulation. Fixing that improved top-3 Brier by another 11%, and is benchmarked under
+[When the other cars stop](#when-the-other-cars-stop). The shipping configuration's summary is
+`engine-2026-12-07-rivals.json`.
+
 ### The current scorecard
 
 <!-- scorecard:start -->
@@ -942,6 +951,66 @@ calls — and it is the reason these two numbers were worth measuring first.
 The noise floor is a finding of its own: at 1,000 simulations about one call in six turns on the
 random draw. Those are the calls the engine already marks "no clear call", and it is why the
 decisive flag and `soon_margin`, not the bare label, are what gets graded.
+
+### When the other cars stop
+
+The last two hand-set numbers in the simulation were about rivals: a 35% chance that a rival covers
+a stop on the next lap, and a three-lap spread on when it takes its own. Going to measure them
+showed that the first was never read. **No car except the one being advised ever stopped in the
+simulation.** Any rival that hadn't pitted yet ran to the flag without paying for a stop. That
+affected every field forecast, and every pit call, which compared our options against a field
+that never stopped.
+
+`scripts/fetch_stop_laps.py` reads every car-lap since 2022 out of the FastF1 cache, and
+`scripts/fit_rival_stops.py` fits the chance a car pits at the end of a lap. It uses 101,915 dry
+car-laps from 95 races, with 3,128 stops. The inputs are:
+- the compound and the tyre's age;
+- whether the car has stopped yet, and how far through the race it is (piecewise-linear terms, so
+  the mandatory stop happens and a late second stop is rare);
+- a safety car or VSC;
+- whether the car directly behind, within 2.5 s, pitted on the lap before;
+- the circuit, shrunk toward the field average.
+
+It is calibrated across the race, to within about 20 stops in every tenth (`reports/rival-stops.json`):
+
+| condition | odds of stopping, vs green | 95% CI (races resampled) |
+|---|---|---|
+| safety car | **×28.9** | ×17.5 – ×59 |
+| safety car, before the first stop | ×18.7 | ×11.3 – ×35 |
+| VSC | ×8.0 | ×6.3 – ×10.8 |
+| car behind pitted last lap, within 2.5 s | **×1.45** | ×1.0 – ×1.7 |
+
+**Covering is weak.** The car directly ahead stops on the next lap 7.5% of the time, about one
+time in thirteen, not the one time in three that was assumed. After accounting for its tyre and the
+race distance, the odds are 1.45× normal, and the interval reaches 1.0. A safety car matters
+twenty times as much. In the simulation, every car without a fixed plan now draws its stop each
+lap from this model. Its new compound is the one most often taken for that tyre, stint and number
+of laps left. The car being advised is exempt, because its stop is the option under test, and so
+are cars on intermediates, because the weather decides their stops.
+
+**On the season benchmark, with the model fitted on 2022–25 only**, so every race scored is out of
+sample:
+
+| metric | rivals never stop | rivals stop | change, 95% CI | better in |
+|---|---|---|---|---|
+| Brier (top 3) | 0.0507 | 0.0449 | −0.0058 [−0.0122, −0.0008] | 11/17 |
+| Brier (points) | 0.0875 | 0.0822 | −0.0053 [−0.0202, +0.0049] | 9/17 |
+| Brier (win) | 0.0170 | 0.0179 | +0.0009 [−0.0029, +0.0044] | 6/17 |
+| position error, median | 1.51 | 1.45 | −0.07 [−0.19, +0.02] | 9/17 |
+| position error, mean | 1.55 | 1.54 | −0.01 [−0.10, +0.06] | 6/17 |
+| "stop soon" calls, followed | 40 of 133 | **58 of 198** | | |
+
+The top-3 forecast is 11% better, with an interval clear of zero. The gain is largest where many
+cars had yet to stop when the forecast was made: at Madring, position error halves from 1.18 to
+0.59. It costs a little in processional races (Suzuka, Montreal, Spa), where drawing stop laps at
+random adds spread the real race didn't have, and the win forecast gets no better. Pit calls are
+where it shows. Decisive "stop soon" calls rise by half, and the share followed by a real stop
+holds at 29–30%, against a 10% base rate: 58 correct calls, up from 40.
+
+The model is on by default in the dashboard, `strategy` and `backtest`. `--no-rivals` turns it off,
+as does `--hand-set-dynamics`. It costs time: a simulation with rivals takes about twice as long
+(0.12 s against 0.06 s for 1,500 runs), which is why the odds are computed as a lookup table once
+per lap.
 
 ### A note on circuit names
 

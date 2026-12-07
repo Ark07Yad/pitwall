@@ -40,6 +40,7 @@ from pitwall.models import (
     OvertakingModel,
     PaceFit,
     PitLossModel,
+    RivalStopModel,
     code_version,
     fit_pace,
     model_fingerprint,
@@ -168,8 +169,12 @@ class Engine:
         field_calls: bool = True,
         dirty_air: bool = True,
         pace_error: float | None = PACE_ERROR_SD,
+        rivals: RivalStopModel | None = None,
     ) -> None:
         self.feed = feed
+        # When every other car stops, measured. None is the simulation as it was
+        # until December 2026: only the car being advised ever stopped.
+        self.rivals = rivals
         # Keep laps run in another car's wake and fit what the wake costs,
         # rather than filtering every lap within 2 s of the car ahead. Off is the
         # engine as it ran until December 2026.
@@ -510,6 +515,7 @@ class Engine:
             attrition=self.attrition,
             pit_loss=self.pit_loss,
             config=config,
+            rivals=self.rivals,
         )
         threats = undercut_threats(
             entries,
@@ -523,6 +529,7 @@ class Engine:
             pit_loss=self.pit_loss,
             our_pit_lap=recommendation.best.pit_lap,
             config=config,
+            rivals=self.rivals,
         )
 
         self._record(recommendation, state, total)
@@ -689,6 +696,7 @@ class Engine:
                     attrition=self.attrition,
                     pit_loss=self.pit_loss,
                     config=config,
+                    rivals=self.rivals,
                 )
                 rows.append(
                     prediction_from(
@@ -753,6 +761,7 @@ class Engine:
             degradation=self.degradation,
             overtaking=self.overtaking,
             neutralisation=self.neutralisation,
+            rivals=self.rivals,
             code=self._code_version,
         )
 
@@ -808,6 +817,7 @@ class Engine:
                 attrition=self.attrition,
                 pit_loss=self.pit_loss,
                 config=config,
+                rivals=self.rivals,
             )
             order = {
                 entry.driver: i + 1

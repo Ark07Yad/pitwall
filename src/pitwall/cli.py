@@ -36,6 +36,7 @@ from pitwall.models import (
     NeutralisationModel,
     OvertakingModel,
     PitLossModel,
+    RivalStopModel,
     code_version,
     fit_attrition,
     fit_degradation,
@@ -48,6 +49,7 @@ from pitwall.models import (
     load_history,
     load_overtaking,
     load_pit_loss,
+    load_rival_stops,
     load_stops,
     model_fingerprint,
     neutralisation_index,
@@ -349,6 +351,7 @@ def _strategy(args: argparse.Namespace) -> int:
         attrition = fit_attrition(history)
     pit_loss = _load_pit_loss(args.pit_loss_history)
     overtaking, neutralisation = _load_dynamics(args)
+    rivals = _load_rivals(args)
 
     entries = entries_from_state(state, pace)
     target = next(
@@ -383,6 +386,7 @@ def _strategy(args: argparse.Namespace) -> int:
         attrition=attrition,
         pit_loss=pit_loss,
         config=cfg,
+        rivals=rivals,
     )
     print(rec)
 
@@ -398,6 +402,7 @@ def _strategy(args: argparse.Namespace) -> int:
         pit_loss=pit_loss,
         our_pit_lap=rec.best.pit_lap,
         config=cfg,
+        rivals=rivals,
     )
     if threats:
         print("\n  undercut threats:")
@@ -466,6 +471,7 @@ def _backtest(args: argparse.Namespace) -> int:
     pit_loss = _load_pit_loss(args.pit_loss_history)
     prior = _load_degradation(args.degradation_history, args.history)
     overtaking, neutralisation = _load_dynamics(args)
+    rivals = _load_rivals(args)
 
     code = code_version()
     laps = [int(x) for x in args.laps.split(",") if x.strip()]
@@ -541,6 +547,7 @@ def _backtest(args: argparse.Namespace) -> int:
                 attrition=attrition,
                 pit_loss=pit_loss,
                 config=race_cfg,
+                rivals=rivals,
             )
             log.record(
                 prediction_from(
@@ -569,6 +576,7 @@ def _backtest(args: argparse.Namespace) -> int:
                         degradation=prior,
                         overtaking=overtaking,
                         neutralisation=neutralisation,
+                        rivals=rivals,
                         code=code,
                     ),
                     note=pace.trend_note,
@@ -729,6 +737,17 @@ def _pace_error(args: argparse.Namespace) -> float | None:
     return None if args.hand_set_dynamics else PACE_ERROR_SD
 
 
+def _load_rivals(args: argparse.Namespace) -> RivalStopModel | None:
+    """When the other cars stop, measured; or none, as until December 2026.
+
+    None with `--no-rivals`, with `--hand-set-dynamics`, or when the model has
+    not been fitted on this machine.
+    """
+    if args.no_rivals or args.hand_set_dynamics or not args.rivals_history.exists():
+        return None
+    return load_rival_stops(args.rivals_history)
+
+
 def _race_filter(args: argparse.Namespace) -> CleanLapConfig:
     """Traffic laps are kept for the dirty-air term, or filtered without it."""
     return CleanLapConfig(exclude_traffic=args.no_dirty_air)
@@ -752,6 +771,17 @@ def _dynamics_arguments(parser: argparse.ArgumentParser) -> None:
         type=Path,
         default=Path("data/history/neutralised_stops.json"),
         help="measured stops under green, safety car and VSC",
+    )
+    parser.add_argument(
+        "--rivals-history",
+        type=Path,
+        default=Path("data/history/rival_stops.json"),
+        help="fitted odds of each other car stopping on each lap",
+    )
+    parser.add_argument(
+        "--no-rivals",
+        action="store_true",
+        help="let no car but the one being advised stop, as the simulation did until December 2026",
     )
     parser.add_argument(
         "--hand-set-dynamics",
@@ -789,6 +819,7 @@ def _dashboard(args: argparse.Namespace) -> int:
     pit_loss = _load_pit_loss(args.pit_loss_history)
     prior = _load_degradation(args.degradation_history, args.history)
     overtaking, neutralisation = _load_dynamics(args)
+    rivals = _load_rivals(args)
 
     log = forecasts = latency = None
     if args.log_predictions:
@@ -846,6 +877,7 @@ def _dashboard(args: argparse.Namespace) -> int:
         field_calls=not args.focus_only,
         dirty_air=not args.no_dirty_air,
         pace_error=_pace_error(args),
+        rivals=rivals,
     )
     print(f"pitwall dashboard - {source}")
     print(f"  http://{args.host}:{args.port}")

@@ -38,6 +38,7 @@ from pitwall.models.pit_loss import (
     fit_pit_loss,
     load_pit_loss,
 )
+from pitwall.models.rival_stops import RivalStopModel, load_rival_stops
 from pitwall.models.safety_car import (
     EventKind,
     HazardModel,
@@ -63,6 +64,7 @@ __all__ = [
     "OvertakingModel",
     "PaceFit",
     "PitLossModel",
+    "RivalStopModel",
     "RACE_TREND_PRIOR",
     "TrendPrior",
     "bucket_for",
@@ -78,6 +80,7 @@ __all__ = [
     "load_degradation",
     "load_history",
     "load_overtaking",
+    "load_rival_stops",
     "long_runs",
     "load_pit_loss",
     "load_stops",

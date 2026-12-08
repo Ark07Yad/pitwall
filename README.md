@@ -41,7 +41,7 @@ Pitwall is built around that difference.
 |---|---|---|
 | Timing | Offline, post-race | Real-time, under a latency budget |
 | Output | "Who will win?" | "Pit now, or lap +3?" |
-| Rivals | Assumed static | Stop when 3,128 real stops say they would, safety cars and covering included |
+| Rivals | Assumed static | Stop when 3,256 real stops say they would, safety cars and covering included |
 | Validation | Often none | Pre-registered calls, scored on calibration |
 
 ---
@@ -181,6 +181,12 @@ only if that says OK — the runbook's own order. It refuses to start anything w
 is running, passes a stop signal on to the launcher so the feed connection is always closed, and
 exits quietly when it fires on the same date next year. It cannot open a closed lid.
 
+It keeps its own calendar. A second agent checks the schedule every Monday morning and, if a race
+was added, dropped or moved, rewrites the calendar and reloads the race job — never within twelve
+hours of a race or while anything is recording. Once a season is over it looks at the next, so the
+job goes into the winter waiting for next year's times rather than needing a person to re-install
+it in March.
+
 ### Replay one
 
 ```bash
@@ -277,7 +283,7 @@ Three things carry the realism. **Track position is enforced** — cars cannot p
 other, so a quick car stuck in a train stays stuck, which is what makes an undercut work, and how
 hard it is to get past is measured per circuit. **Safety cars compress the field**, collapsing a
 twenty-second lead and turning a stop under one into lost places rather than lost time; a VSC
-does neither. **Rivals stop** — every other car pits when a model fitted on 3,128 real stops says
+does neither. **Rivals stop** — every other car pits when a model fitted on 3,256 real stops says
 it would, by tyre, stint, race distance, safety car and whether the car behind just pitted. Until
 December 2026 this paragraph said rivals were "sampled from a policy distribution". They were not:
 no car but the one being advised ever stopped, and the 35% cover chance in the configuration was
@@ -761,6 +767,7 @@ scripts/record.py     supervised live recorder
 scripts/fetch_history.py  resumable safety-car history fetch
 scripts/fetch_pit_loss.py resumable pit-loss measurement
 scripts/fetch_degradation.py  pooled degradation history
+scripts/recorded_races.py  feed FastF1 our recordings of races the archive no longer serves
 scripts/circuit_aliases.py  derive circuit-name aliases from F1's session info
 docs/PLAN.md          the full five-phase plan
 docs/logbook.md       what broke and what the data taught me
@@ -789,8 +796,34 @@ Everything used here is free.
 |---|---|
 | Live timing | F1 SignalR feed — no key, no account |
 | Backtest telemetry, 2023+ | [OpenF1](https://openf1.org/) free tier |
-| Laps and telemetry, 2018+ | [FastF1](https://docs.fastf1.dev/) |
+| Laps and telemetry, 2018+ | [FastF1](https://docs.fastf1.dev/) — F1's archive needs an F1TV login since October 2026; see below |
 | Results and standings, 1950+ | [Jolpica-F1](https://github.com/jolpica/jolpica-f1) |
+
+### The archive closed
+
+In October 2026 Formula 1 put its timing archive behind an F1TV login, and FastF1 3.9 added a
+sign-in for it. Every file under `livetiming.formula1.com/static` now answers 401, the 2025 races
+included. The live feed this engine reads still needs no account. Two things follow.
+
+**A race that is not recorded is lost.** Until then a missed race could be rebuilt from the archive
+(`scripts/fetch_recording.py`), and three of this season's were. That still works for races already
+in the local cache and for nothing after them.
+
+**The history stopped at round 14,** because the nine races after it never reached the cache.
+They were recorded here, live, from the same feed the archive is built from, so
+`scripts/recorded_races.py` hands those recordings to FastF1 in place of the archive, and the five
+history fetches read them through it. Checked on Zandvoort, which exists both ways, the two
+sources agree on every one of 1,368 laps: lap time, compound, tyre age, stint, position, pit-in,
+pit-out and track status. That took one fix FastF1 could not have made. When the recorder
+reconnects mid-race, the feed resends its whole state, and FastF1 read that as a pit exit for 18
+cars at once. Dropping the resent state instead lost 128 lap times. It is now cut to what the feed
+had not already said.
+
+Six of the nine races are complete recordings (Baku, Kuala Lumpur, Mexico City, São Paulo, Las Vegas
+and Abu Dhabi), and Singapore was in the cache. Austin and Qatar were lost to a sleeping Mac. With
+those seven, the history covers 2022 to the end of 2026 bar those two. On the season benchmark the
+refit changes nothing outside noise (top-3 Brier 0.0449 → 0.0445, every interval spanning zero). It
+was not meant to: what it changes is the starting point for 2027.
 
 ### Safety-car hazard
 
@@ -962,8 +995,8 @@ affected every field forecast, and every pit call, which compared our options ag
 that never stopped.
 
 `scripts/fetch_stop_laps.py` reads every car-lap since 2022 out of the FastF1 cache, and
-`scripts/fit_rival_stops.py` fits the chance a car pits at the end of a lap. It uses 101,915 dry
-car-laps from 95 races, with 3,128 stops. The inputs are:
+`scripts/fit_rival_stops.py` fits the chance a car pits at the end of a lap. It uses 106,225 dry
+car-laps from 99 races, with 3,256 stops. The inputs are:
 - the compound and the tyre's age;
 - whether the car has stopped yet, and how far through the race it is (piecewise-linear terms, so
   the mandatory stop happens and a late second stop is rare);
@@ -975,14 +1008,17 @@ It is calibrated across the race, to within about 20 stops in every tenth (`repo
 
 | condition | odds of stopping, vs green | 95% CI (races resampled) |
 |---|---|---|
-| safety car | **×28.9** | ×17.5 – ×59 |
-| safety car, before the first stop | ×18.7 | ×11.3 – ×35 |
-| VSC | ×8.0 | ×6.3 – ×10.8 |
-| car behind pitted last lap, within 2.5 s | **×1.45** | ×1.0 – ×1.7 |
+| safety car | **×29.0** | ×19.0 – ×49 |
+| safety car, before the first stop | ×19.5 | ×12.3 – ×35 |
+| VSC | ×8.1 | ×6.1 – ×10.6 |
+| car behind pitted last lap, within 2.5 s | **×1.44** | ×1.03 – ×1.8 |
 
-**Covering is weak.** The car directly ahead stops on the next lap 7.5% of the time, about one
+These are the 8 December refit, with the rest of the 2026 season (see [The archive closed](#the-archive-closed));
+the first fit, on 95 races, read the same to within a few percent.
+
+**Covering is weak.** The car directly ahead stops on the next lap 7.4% of the time, about one
 time in thirteen, not the one time in three that was assumed. After accounting for its tyre and the
-race distance, the odds are 1.45× normal, and the interval reaches 1.0. A safety car matters
+race distance, the odds are 1.44× normal, and the interval nearly reaches 1.0. A safety car matters
 twenty times as much. In the simulation, every car without a fixed plan now draws its stop each
 lap from this model. Its new compound is the one most often taken for that tyre, stint and number
 of laps left. The car being advised is exempt, because its stop is the option under test, and so
@@ -1019,6 +1055,10 @@ sends, `Meeting.Circuit.ShortName`. **Nine of twenty-seven circuits spell those 
 Hungaroring/Budapest, Catalunya/Barcelona, Singapore/Marina Bay, Interlagos/São Paulo — and the
 mismatch was silent: the lookup returned the neutral default and nothing reported it. The 2026
 Hungarian GP ran on a 1.0x safety-car factor when the fitted value was 0.58x.
+
+Names also change between seasons. Abu Dhabi's `Location` became "Yas Marina" in 2026, with the same
+`Circuit.Key` as the "Yas Island" of 2022–25, and unaliased the 2026 race would have been a circuit
+of its own. The alias script now reports such renames itself.
 
 The alias table is *derived*, never recalled — `scripts/circuit_aliases.py` reads both spellings
 out of F1's own session info for every cached race and prints the pairs that disagree. A wrong

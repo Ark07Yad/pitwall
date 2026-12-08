@@ -1,8 +1,14 @@
 # Race day
 
-> **Next up: São Paulo GP, Interlagos — Sunday 8 November, 17:00 Irish.** See "Interlagos" below.
-> The Marina Bay, Kuala Lumpur, Baku and Monza sections are kept as worked examples; their numbers
-> are theirs. Las Vegas follows on 22 November at 04:00 Irish, so its lid stays open on Saturday.
+> **The 2026 season is over. Next up: the 2027 opener, once its times are published.** The
+> recorder's Monday check schedules it by itself; `scripts/auto_arm.py --status` says whether it
+> has. The race sections below are kept as worked examples; their numbers are theirs.
+>
+> **A race that is not recorded is now lost.** In October 2026 F1 put its timing archive behind an
+> F1TV login. Every "rebuild from the archive" and "the archive has every session afterwards" below
+> was true when written and is not now: `fetch_recording.py` and the refits can only read races
+> already in `cache/`, and anything later comes from our own recordings
+> (`scripts/recorded_races.py`). The live feed itself still needs no login.
 >
 > **The recorder arms itself, and the lid is the one thing it cannot do.** Austin was armed on time
 > and slept through. See "The recorder arms itself" directly below.
@@ -19,6 +25,7 @@ Two of the first five races were lost because nobody ran the launcher — Monza 
 ```bash
 .venv/bin/python scripts/auto_arm.py --status      # what is scheduled, and whether it is loaded
 .venv/bin/python scripts/auto_arm.py --install     # reschedule every remaining race
+.venv/bin/python scripts/auto_arm.py --refresh --dry-run   # what Monday's check would change
 .venv/bin/python scripts/auto_arm.py --uninstall
 ```
 
@@ -45,8 +52,8 @@ gone. For Las Vegas that means leaving it open on Saturday night — the 21:00 n
 **Notifications tell you what happened:** "race today" at the first firing, "recording" once the
 launcher is up, and "finished" with the size of the recording. **"NOT RECORDING"** means the dry run
 failed or the launcher exited at once, and nothing was started. **"lid closed"**, **"Mac slept"** and
-a last notification of **"recording has gaps"** mean laps are being or were lost; rebuild from the
-archive. `data/raw/auto-arm.log` has the detail.
+a last notification of **"recording has gaps"** mean laps are being or were lost, and since the
+archive needs a login they cannot be rebuilt. `data/raw/auto-arm.log` has the detail.
 
 **One connection, always.** If a launcher, a dashboard or `record.py` is already running it does
 nothing. So arming by hand beforehand is safe, and so is a rehearsal — but a rehearsal left
@@ -55,9 +62,11 @@ running will stop it arming the race.
 **To stop a recording it started:** `launchctl kill TERM gui/$(id -u)/com.pitwall.autoarm`. The
 signal is passed on to the launcher, whose trap shuts the engine down.
 
-It reads the start time from FastF1 at each firing and follows it if it has moved; the firing
-times themselves are fixed when installed, so after a schedule change of more than an hour or two,
-run `--install` again. It does not write the runbook section or check the circuit name — the
+It reads the start time from FastF1 at each firing and follows it if it has moved. The firing
+times themselves are fixed when scheduled, and a second agent, `com.pitwall.autoarm.refresh`,
+re-reads the schedule every Monday at 10:00 and reschedules if a race was added, dropped or moved.
+It never reloads the race job within twelve hours of a race or while anything is recording, so a
+change in race week still needs `--install` by hand. Once a season is over it looks at the next. It does not write the runbook section or check the circuit name — the
 preparation in this file is still a person's job.
 
 ## Interlagos

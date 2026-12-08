@@ -68,6 +68,9 @@ CIRCUIT_ALIASES: dict[str, str] = {
     # Season-to-season renames within FastF1's `Location`.
     "Miami Gardens": "Miami",
     "Monte Carlo": "Monaco",
+    # Abu Dhabi's `Location` became "Yas Marina" in 2026; `Circuit.Key` 70 both
+    # years. Missing, the 2026 race was a circuit of its own with one race.
+    "Yas Marina": "Yas Island",
     # Live-feed `ShortName` -> the `Location` the history is keyed on.
     "Catalunya": "Barcelona",
     "Hungaroring": "Budapest",

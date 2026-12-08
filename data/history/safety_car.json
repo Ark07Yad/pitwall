@@ -2931,5 +2931,232 @@
       13
     ],
     "red_starts": []
+  },
+  {
+    "season": 2026,
+    "round": 15,
+    "event": "Azerbaijan Grand Prix",
+    "circuit": "Baku",
+    "total_laps": 51,
+    "sc_laps": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38
+    ],
+    "vsc_laps": [],
+    "red_laps": [],
+    "starters": 22,
+    "retirements": [
+      8,
+      20,
+      30,
+      36,
+      36,
+      36
+    ],
+    "sc_starts": [
+      29
+    ],
+    "vsc_starts": [],
+    "red_starts": []
+  },
+  {
+    "season": 2026,
+    "round": 16,
+    "event": "Bahrain Grand Prix",
+    "circuit": "Kuala Lumpur",
+    "total_laps": 55,
+    "sc_laps": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51
+    ],
+    "vsc_laps": [
+      42,
+      43,
+      44,
+      45,
+      46
+    ],
+    "red_laps": [],
+    "starters": 22,
+    "retirements": [
+      8,
+      42
+    ],
+    "sc_starts": [
+      8,
+      44
+    ],
+    "vsc_starts": [
+      42
+    ],
+    "red_starts": []
+  },
+  {
+    "season": 2026,
+    "round": 17,
+    "event": "Singapore Grand Prix",
+    "circuit": "Marina Bay",
+    "total_laps": 62,
+    "sc_laps": [],
+    "vsc_laps": [
+      8,
+      9,
+      37,
+      38,
+      39,
+      40
+    ],
+    "red_laps": [],
+    "starters": 22,
+    "retirements": [
+      8,
+      30,
+      37
+    ],
+    "sc_starts": [],
+    "vsc_starts": [
+      8,
+      37
+    ],
+    "red_starts": []
+  },
+  {
+    "season": 2026,
+    "round": 19,
+    "event": "Mexico City Grand Prix",
+    "circuit": "Mexico City",
+    "total_laps": 71,
+    "sc_laps": [
+      6,
+      43,
+      44,
+      45,
+      46,
+      59,
+      60,
+      61,
+      62
+    ],
+    "vsc_laps": [
+      6,
+      7,
+      8
+    ],
+    "red_laps": [
+      44,
+      45
+    ],
+    "starters": 22,
+    "retirements": [
+      5,
+      6,
+      43,
+      47,
+      59
+    ],
+    "sc_starts": [
+      6,
+      43,
+      59
+    ],
+    "vsc_starts": [
+      6
+    ],
+    "red_starts": [
+      44
+    ]
+  },
+  {
+    "season": 2026,
+    "round": 20,
+    "event": "S\u00e3o Paulo Grand Prix",
+    "circuit": "S\u00e3o Paulo",
+    "total_laps": 71,
+    "sc_laps": [],
+    "vsc_laps": [],
+    "red_laps": [],
+    "starters": 22,
+    "retirements": [
+      30
+    ],
+    "sc_starts": [],
+    "vsc_starts": [],
+    "red_starts": []
+  },
+  {
+    "season": 2026,
+    "round": 21,
+    "event": "Las Vegas Grand Prix",
+    "circuit": "Las Vegas",
+    "total_laps": 50,
+    "sc_laps": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25
+    ],
+    "vsc_laps": [],
+    "red_laps": [],
+    "starters": 22,
+    "retirements": [
+      18,
+      19
+    ],
+    "sc_starts": [
+      17
+    ],
+    "vsc_starts": [],
+    "red_starts": []
+  },
+  {
+    "season": 2026,
+    "round": 23,
+    "event": "Abu Dhabi Grand Prix",
+    "circuit": "Yas Marina",
+    "total_laps": 58,
+    "sc_laps": [],
+    "vsc_laps": [
+      2,
+      37,
+      38,
+      39
+    ],
+    "red_laps": [],
+    "starters": 22,
+    "retirements": [
+      1,
+      23,
+      37
+    ],
+    "sc_starts": [],
+    "vsc_starts": [
+      2,
+      37
+    ],
+    "red_starts": []
   }
 ]

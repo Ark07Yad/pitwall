@@ -200,6 +200,160 @@ def test_the_arm_window_includes_its_edges(minutes):
     assert auto_arm.decide(at(minutes), [AUSTIN])[0] == "arm"
 
 
+# -- keeping the calendar current ------------------------------------------
+
+BAHRAIN_2027 = auto_arm.race_from(
+    1, "Bahrain Grand Prix", "Sakhir", datetime(2027, 3, 14, 15, 0, tzinfo=UTC)
+)
+DECEMBER = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
+
+
+def schedules(by_year):
+    def fetch(year):
+        return by_year.get(year, [])
+
+    return fetch
+
+
+def test_once_the_season_is_over_it_schedules_the_next():
+    """Installing in December used to find nothing left in the year and schedule nothing."""
+    fetch = schedules({2026: [AUSTIN], 2027: [BAHRAIN_2027]})
+
+    assert auto_arm.upcoming(DECEMBER, fetch) == [BAHRAIN_2027]
+
+
+def test_mid_season_it_schedules_the_rest_of_this_one():
+    fetch = schedules({2026: [AUSTIN], 2027: [BAHRAIN_2027]})
+
+    assert auto_arm.upcoming(at(60 * 24 * 7), fetch) == [AUSTIN]
+
+
+def test_with_no_schedule_published_there_is_nothing_to_schedule():
+    assert auto_arm.upcoming(DECEMBER, schedules({2026: [AUSTIN]})) == []
+
+
+def test_a_moved_race_is_a_change():
+    moved = auto_arm.race_from(
+        1, "Bahrain Grand Prix", "Sakhir", BAHRAIN_2027.start + timedelta(minutes=30)
+    )
+
+    assert auto_arm.calendar_changed([BAHRAIN_2027], [moved], DECEMBER)
+    assert not auto_arm.calendar_changed([BAHRAIN_2027], [BAHRAIN_2027], DECEMBER)
+
+
+def test_races_already_run_are_not_a_change():
+    assert not auto_arm.calendar_changed([AUSTIN, BAHRAIN_2027], [BAHRAIN_2027], DECEMBER)
+
+
+def test_the_refresh_plist_fires_weekly():
+    loaded = plistlib.loads(auto_arm.refresh_plist(Path("/tmp/venv/bin/python")))
+
+    assert loaded["Label"] == "com.pitwall.autoarm.refresh"
+    assert loaded["ProgramArguments"][-1] == "--refresh"
+    assert loaded["StartCalendarInterval"] == [{"Weekday": 1, "Hour": 10, "Minute": 0}]
+    assert loaded["RunAtLoad"] is False
+
+
+@pytest.fixture
+def refresh_world(tmp_path, monkeypatch):
+    """A calendar file in a temporary folder, and a record of what would be reloaded."""
+    calendar = tmp_path / "race_calendar.json"
+    monkeypatch.setattr(auto_arm, "CALENDAR", calendar)
+    monkeypatch.setattr(auto_arm, "QUIET", True)
+    monkeypatch.setattr(auto_arm, "recorder_running", lambda: "")
+    monkeypatch.setattr(auto_arm, "interpreter", lambda: Path("/tmp/venv/bin/python"))
+    reloaded = []
+
+    def schedule_races(races, now, python):
+        auto_arm.save_calendar(races, calendar)
+        reloaded.append(races)
+        return True
+
+    monkeypatch.setattr(auto_arm, "schedule_races", schedule_races)
+    return calendar, reloaded
+
+
+def test_the_refresh_reschedules_when_next_season_is_published(refresh_world, monkeypatch):
+    calendar, reloaded = refresh_world
+    auto_arm.save_calendar([AUSTIN], calendar)
+    monkeypatch.setattr(auto_arm, "fetch_schedule", schedules({2027: [BAHRAIN_2027]}))
+
+    assert auto_arm.refresh(DECEMBER) == 0
+    assert reloaded == [[BAHRAIN_2027]]
+    assert auto_arm.load_calendar(calendar) == [BAHRAIN_2027]
+
+
+def test_the_refresh_leaves_an_unchanged_calendar_alone(refresh_world, monkeypatch):
+    calendar, reloaded = refresh_world
+    auto_arm.save_calendar([BAHRAIN_2027], calendar)
+    monkeypatch.setattr(auto_arm, "fetch_schedule", schedules({2027: [BAHRAIN_2027]}))
+
+    assert auto_arm.refresh(DECEMBER) == 0
+    assert reloaded == []
+
+
+def test_the_refresh_never_reloads_the_job_near_a_race(refresh_world, monkeypatch):
+    """Reloading an agent stops the process it started, and that may be the recorder."""
+    calendar, reloaded = refresh_world
+    auto_arm.save_calendar([AUSTIN], calendar)
+    moved = race(AUSTIN.start + timedelta(hours=1))
+    monkeypatch.setattr(auto_arm, "fetch_schedule", schedules({2026: [moved]}))
+
+    assert auto_arm.refresh(at(60)) == 0
+    assert reloaded == []
+
+
+def test_the_refresh_never_reloads_the_job_while_recording(refresh_world, monkeypatch):
+    calendar, reloaded = refresh_world
+    auto_arm.save_calendar([AUSTIN], calendar)
+    monkeypatch.setattr(auto_arm, "recorder_running", lambda: "record.py data/raw/x.txt")
+    monkeypatch.setattr(auto_arm, "fetch_schedule", schedules({2027: [BAHRAIN_2027]}))
+
+    assert auto_arm.refresh(DECEMBER) == 0
+    assert reloaded == []
+
+
+def test_a_failed_fetch_keeps_the_calendar(refresh_world, monkeypatch):
+    calendar, reloaded = refresh_world
+    auto_arm.save_calendar([BAHRAIN_2027], calendar)
+
+    def offline(year):
+        raise ConnectionError("no network")
+
+    monkeypatch.setattr(auto_arm, "fetch_schedule", offline)
+
+    assert auto_arm.refresh(DECEMBER) == 0
+    assert reloaded == []
+    assert auto_arm.load_calendar(calendar) == [BAHRAIN_2027]
+
+
+def test_a_race_with_no_time_yet_is_left_out(monkeypatch):
+    import fastf1
+    import pandas as pd
+
+    events = pd.DataFrame(
+        [
+            {
+                "RoundNumber": 1,
+                "EventName": "Bahrain Grand Prix",
+                "Location": "Sakhir",
+                "Session5": "Race",
+                "Session5DateUtc": pd.Timestamp("2027-03-14 15:00"),
+            },
+            {
+                "RoundNumber": 2,
+                "EventName": "Saudi Arabian Grand Prix",
+                "Location": "Jeddah",
+                "Session5": "Race",
+                "Session5DateUtc": pd.NaT,
+            },
+        ]
+    )
+    monkeypatch.setattr(fastf1, "get_event_schedule", lambda season: events)
+
+    assert auto_arm.fetch_schedule(2027) == [BAHRAIN_2027]
+
+
 # -- starting a recorder, and stopping one --------------------------------
 
 STUB = """#!/bin/bash
@@ -376,7 +530,8 @@ def test_a_recording_with_naps_does_not_say_finished():
 
     assert title == "Pitwall - recording has gaps"
     assert "30 min" in body
-    assert "archive" in body
+    # Not "it can be rebuilt from the archive": since October 2026 it cannot.
+    assert "only copy" in body
 
 
 # -- a warning must never cost what it warns about --------------------------

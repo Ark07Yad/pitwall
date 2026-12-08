@@ -13,7 +13,9 @@ differ, ready to paste into `CIRCUIT_ALIASES` in `models/safety_car.py`.
 
     python scripts/circuit_aliases.py --from 2022 --to 2026
 
-Re-run it whenever a season is added. `Circuit.Key` is printed alongside because
+Races the archive can no longer serve are read from our recordings of them
+(`recorded_races.py`), whose session info is the live feed's own. Re-run it
+whenever a season is added. `Circuit.Key` is printed alongside because
 it is the only genuinely stable identity here: if two spellings share a key they
 are the same track, whatever either side calls it.
 """
@@ -23,12 +25,21 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import sys
 import warnings
+from pathlib import Path
 
 warnings.filterwarnings("ignore")
 logging.getLogger("fastf1").setLevel(logging.ERROR)
 
 import fastf1  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from recorded_races import load_race  # noqa: E402
+
+
+def spellings_kept(location: str, renames: dict[str, str]) -> str:
+    return renames.get(location, location)
 
 
 def main() -> int:
@@ -49,8 +60,7 @@ def main() -> int:
             continue
         for _, event in schedule.iterrows():
             try:
-                session = fastf1.get_session(year, int(event["RoundNumber"]), "R")
-                session.load(telemetry=False, weather=False, messages=False, laps=False)
+                session = load_race(year, int(event["RoundNumber"]), laps=False)
                 meeting = session.session_info["Meeting"]
                 key = (
                     meeting["Circuit"]["ShortName"],
@@ -70,7 +80,25 @@ def main() -> int:
         flag = "" if short == location else "   <-- differs"
         print(f"{short:<26} {location:<22} {key:<5} {min(years)}-{max(years)}{flag}")
 
-    aliases = {short: loc for (short, loc, _) in seen if short != loc}
+    # One track filed under two `Location` spellings in different seasons: Abu
+    # Dhabi became "Yas Marina" in 2026. Same key, so the same track; the spelling
+    # with more seasons behind it is the one the history keeps.
+    spellings: dict[int, dict[str, set[int]]] = {}
+    for (_, location, key), years in seen.items():
+        spellings.setdefault(key, {}).setdefault(location, set()).update(years)
+    renames = {}
+    for by_name in spellings.values():
+        if len(by_name) > 1:
+            kept = max(by_name, key=lambda name: (len(by_name[name]), -min(by_name[name])))
+            renames.update({name: kept for name in by_name if name != kept})
+    if renames:
+        print("\nLocation renamed between seasons (same Circuit.Key):")
+        for name, kept in sorted(renames.items()):
+            print(f"  {name} -> {kept}")
+
+    aliases = {short: spellings_kept(loc, renames) for (short, loc, _) in seen if short != loc}
+    aliases = {short: loc for short, loc in aliases.items() if short != loc}
+    aliases.update(renames)
     print(f"\n{len(aliases)} of {len(seen)} differ\n")
     print("CIRCUIT_ALIASES entries (ShortName -> Location):")
     print(json.dumps(aliases, indent=4, ensure_ascii=False, sort_keys=True))

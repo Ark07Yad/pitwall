@@ -38,6 +38,7 @@ import pandas as pd  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_pit_loss import is_rate_limit  # noqa: E402
+from recorded_races import load_race  # noqa: E402
 
 COLUMNS = [
     "season",
@@ -74,8 +75,7 @@ def _status(codes: Any) -> str:
 
 
 def rows_for(season: int, rnd: int) -> list[dict[str, Any]]:
-    session = fastf1.get_session(season, rnd, "R")
-    session.load(laps=True, telemetry=False, weather=False, messages=False)
+    session = load_race(season, rnd)
     laps = session.laps
     if laps is None or laps.empty:
         return []

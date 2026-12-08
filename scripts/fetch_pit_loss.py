@@ -48,6 +48,7 @@ import json
 import logging
 import re
 import statistics
+import sys
 import warnings
 from pathlib import Path
 from typing import Any
@@ -57,6 +58,9 @@ logging.getLogger("fastf1").setLevel(logging.ERROR)
 
 import fastf1  # noqa: E402
 import pandas as pd  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from recorded_races import load_race  # noqa: E402
 
 # Laps either side of the stop to draw the baseline from. Wide enough to survive
 # a few excluded laps, narrow enough that fuel burn barely moves across it.
@@ -194,9 +198,8 @@ def stop_losses(laps: pd.DataFrame) -> tuple[list[float], dict[str, int]]:
 
 
 def collect(season: int, rnd: int) -> dict[str, Any] | None:
-    session = fastf1.get_session(season, rnd, "R")
     # Messages are needed to identify penalty-serving stops.
-    session.load(telemetry=False, weather=False, messages=True)
+    session = load_race(season, rnd, messages=True)
 
     # The live feed sends `ShortName`, so key on it where it is available and the
     # runtime lookup needs no translation. `Location` is kept alongside because

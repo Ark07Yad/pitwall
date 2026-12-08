@@ -10,6 +10,10 @@ timestamp]` line format alongside the raw one. This joins those three facts.
 
     python scripts/fetch_recording.py 2026 13 --out data/raw/2026-italy-race.txt
 
+**Since October 2026 the archive needs an F1TV login**, which FastF1 3.9 added and
+the 3.8 pinned here does not have. This still rebuilds races already in `cache/`;
+for anything later, our own recording is the only copy (`recorded_races.py`).
+
 **This is not a substitute for recording the race.** The file contains the whole
 session including the result, so any call made from it is post-hoc by
 construction — `backtest` stamps every row `backtest of <file>`, and the ledger

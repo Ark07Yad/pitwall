@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import sys
 import warnings
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,9 @@ warnings.filterwarnings("ignore")
 logging.getLogger("fastf1").setLevel(logging.ERROR)
 
 import fastf1  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from recorded_races import load_race  # noqa: E402
 
 # FastF1 concatenates every status seen during a lap into one string, so lap
 # "1254" ran through green, yellow, red and safety car.
@@ -80,8 +84,7 @@ def retirements(session, laps) -> tuple[int, list[int]]:
 
 
 def collect_race(season: int, rnd: int) -> dict[str, Any] | None:
-    session = fastf1.get_session(season, rnd, "R")
-    session.load(telemetry=False, weather=False, messages=False)
+    session = load_race(season, rnd)
 
     laps = session.laps
     if laps is None or laps.empty:

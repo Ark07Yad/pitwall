@@ -12,6 +12,7 @@ each remaining race and runs this script, which then does what the runbook says
 a person should do, in the same order:
 
     python scripts/auto_arm.py --install      # once; --status to see what is scheduled
+    python scripts/auto_arm.py --refresh --dry-run   # what the Monday check would change
     python scripts/auto_arm.py --uninstall
 
 **What a firing does.** It finds the race it was fired for, posts a notification,
@@ -45,8 +46,12 @@ start and uses that if it answers; the calendar file is the fallback, and the
 launcher records for 330 minutes from half an hour before the start, which
 covers a start ninety minutes late on its own.
 
-`StartCalendarInterval` has no year, so these fire again on the same dates next
-year. They find no race near and exit. Re-run `--install` each season.
+**It keeps its own calendar.** `--install` also loads a second agent that runs
+`--refresh` every Monday at 10:00: it fetches the schedule again and, if a race
+was added, dropped or moved, rewrites the calendar and reloads the race job. Once
+a season is over it looks at the next one, so the job goes into the winter armed
+for whenever next year's times are published. It never reloads the race job
+within twelve hours of a race or while anything is recording.
 """
 
 from __future__ import annotations
@@ -76,6 +81,12 @@ IOREG = "/usr/sbin/ioreg"
 SETTLE_SECONDS = float(os.environ.get("AUTO_ARM_SETTLE") or 25)
 LABEL = "com.pitwall.autoarm"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
+REFRESH_LABEL = f"{LABEL}.refresh"
+REFRESH_PLIST = Path.home() / "Library" / "LaunchAgents" / f"{REFRESH_LABEL}.plist"
+# When the calendar is looked at again: Monday morning, every week. Weekly is
+# enough to see a schedule published in January or a race moved in the season,
+# and a Monday is never a race day.
+REFRESH_AT = {"Weekday": 1, "Hour": 10, "Minute": 0}
 LOG = REPO / "data" / "raw" / "auto-arm.log"
 
 # Minutes before the start that the recorder goes up. Race control's rain-risk
@@ -174,11 +185,40 @@ def fetch_schedule(season: int) -> list[Race]:
         for index in range(1, 6):
             if event.get(f"Session{index}") != "Race":
                 continue
-            start = event[f"Session{index}DateUtc"].to_pydatetime().replace(tzinfo=UTC)
+            when = event[f"Session{index}DateUtc"]
+            # A schedule published before its times are set has the race with no
+            # time. It is left out until it has one; the weekly refresh adds it.
+            if when is None or when != when:
+                continue
+            start = when.to_pydatetime().replace(tzinfo=UTC)
             races.append(
                 race_from(int(event["RoundNumber"]), event["EventName"], event["Location"], start)
             )
     return races
+
+
+def upcoming(now: datetime, schedule=None) -> list[Race]:
+    """The races still to come: the rest of this season, or once that is over, the next.
+
+    Installing in December used to find nothing left in the year and schedule
+    nothing, so the job went into the winter with no next season to arm.
+    """
+    schedule = schedule or fetch_schedule
+    season = now.astimezone().year
+    for year in (season, season + 1):
+        races = [race for race in schedule(year) if race.start > now]
+        if races:
+            return races
+    return []
+
+
+def calendar_changed(old: list[Race], new: list[Race], now: datetime) -> bool:
+    """Whether the races still to come differ: added, dropped, renamed or moved."""
+
+    def ahead(races: list[Race]) -> list[tuple[int, str, datetime]]:
+        return sorted((r.round, r.slug, r.start) for r in races if r.start > now)
+
+    return ahead(old) != ahead(new)
 
 
 def minutes_until(race: Race, now: datetime) -> float:
@@ -247,6 +287,22 @@ def launchd_plist(races: list[Race], now: datetime, python: Path) -> bytes:
     )
 
 
+def refresh_plist(python: Path) -> bytes:
+    """The weekly job that keeps the race job's calendar current."""
+    return plistlib.dumps(
+        {
+            "Label": REFRESH_LABEL,
+            "ProgramArguments": [str(python), str(Path(__file__).resolve()), "--refresh"],
+            "WorkingDirectory": str(REPO),
+            "StartCalendarInterval": [REFRESH_AT],
+            "StandardOutPath": str(LOG),
+            "StandardErrorPath": str(LOG),
+            "EnvironmentVariables": {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin"},
+            "RunAtLoad": False,
+        }
+    )
+
+
 def recording_minutes(race: Race, now: datetime) -> int:
     """So the recording ends at the same moment whenever it was armed."""
     begins = max(now, race.start - timedelta(minutes=ARM_LEAD))
@@ -285,7 +341,8 @@ def finish_message(race: Race, size_mb: float, code: int, watch: SleepWatch) -> 
         return (
             "Pitwall - recording has gaps",
             f"{race.name}: the Mac slept for {minutes:.0f} min across {watch.naps} naps, so laps "
-            f"are missing. {size_mb:.1f} MB recorded. It can be rebuilt from the archive.",
+            f"are missing. {size_mb:.1f} MB recorded. The archive needs an F1TV login now, "
+            "so this recording is the only copy.",
         )
     return "Pitwall - finished", f"{race.name}: {size_mb:.1f} MB recorded. Exit code {code}."
 
@@ -534,7 +591,7 @@ def fire(now: datetime | None = None, *, dry_run_only: bool = False) -> int:
         notify(
             "Pitwall - race missed",
             f"{race.name} started at {race.local:%H:%M} and was not recorded. "
-            "It can still be rebuilt from the archive.",
+            "The archive needs an F1TV login now, so it cannot be rebuilt here.",
         )
         return 0
 
@@ -562,65 +619,144 @@ def fire(now: datetime | None = None, *, dry_run_only: bool = False) -> int:
     return arm(race, dry_run_only=dry_run_only)
 
 
-def install() -> int:
-    now = datetime.now(UTC)
-    season = now.astimezone().year
-    try:
-        races = [race for race in fetch_schedule(season) if race.start > now]
-    except Exception as error:  # noqa: BLE001 - any failure here means "no schedule"
-        print(f"could not fetch the {season} schedule: {error}", file=sys.stderr)
-        return 1
-    if not races:
-        print(f"no races left in {season}; nothing to schedule")
-        return 0
-    save_calendar(races)
-
-    python = REPO / ".venv" / "bin" / "python"
-    if not python.exists():
-        print(f"no interpreter at {python}", file=sys.stderr)
-        return 1
-    PLIST.parent.mkdir(parents=True, exist_ok=True)
+def load_agent(label: str, plist: Path, payload: bytes) -> bool:
+    """Write a launchd agent and (re)load it. False, with the reason printed, if launchd refuses."""
+    plist.parent.mkdir(parents=True, exist_ok=True)
     LOG.parent.mkdir(parents=True, exist_ok=True)
-    PLIST.write_bytes(launchd_plist(races, now, python))
-    plistlib.loads(PLIST.read_bytes())  # what was written must read back
-
+    plist.write_bytes(payload)
+    plistlib.loads(plist.read_bytes())  # what was written must read back
     domain = f"gui/{os.getuid()}"
-    subprocess.run(["/bin/launchctl", "bootout", f"{domain}/{LABEL}"], capture_output=True)
+    subprocess.run(["/bin/launchctl", "bootout", f"{domain}/{label}"], capture_output=True)
     loaded = subprocess.run(
-        ["/bin/launchctl", "bootstrap", domain, str(PLIST)], capture_output=True, text=True
+        ["/bin/launchctl", "bootstrap", domain, str(plist)], capture_output=True, text=True
     )
     if loaded.returncode != 0:
-        print(f"launchctl would not load it: {loaded.stderr.strip()}", file=sys.stderr)
+        say(f"launchctl would not load {label}: {loaded.stderr.strip()}")
+        return False
+    return True
+
+
+def interpreter() -> Path | None:
+    python = REPO / ".venv" / "bin" / "python"
+    if not python.exists():
+        say(f"no interpreter at {python}")
+        return None
+    return python
+
+
+def schedule_races(races: list[Race], now: datetime, python: Path) -> bool:
+    save_calendar(races, CALENDAR)
+    return load_agent(LABEL, PLIST, launchd_plist(races, now, python))
+
+
+def install() -> int:
+    """Schedule the races still to come, and the weekly refresh that keeps them current.
+
+    The refresh is what makes this a one-off. `StartCalendarInterval` has no
+    year, so a season's firings recur on the same dates the next year and find
+    nothing; until December 2026 the fix was to re-run this each season, which is
+    the same remembering the job was written to take away.
+    """
+    python = interpreter()
+    if python is None:
+        return 1
+    if not load_agent(REFRESH_LABEL, REFRESH_PLIST, refresh_plist(python)):
+        return 1
+    print(f"installed {REFRESH_PLIST}")
+    now = datetime.now(UTC)
+    try:
+        races = upcoming(now)
+    except Exception as error:  # noqa: BLE001 - any failure here means "no schedule"
+        print(f"could not fetch the schedule: {error}", file=sys.stderr)
+        races = []
+    if not races:
+        print("no schedule with race times published yet; the weekly refresh will add it")
+        return status()
+    if not schedule_races(races, now, python):
         return 1
     print(f"installed {PLIST}")
     return status()
 
 
+def refresh(now: datetime | None = None, *, dry_run_only: bool = False) -> int:
+    """What the weekly job runs: fetch the schedule and reschedule if it changed.
+
+    It leaves the race job alone while a race is near or anything is recording.
+    Reloading an agent stops the process it started, and that process might be
+    the recorder.
+    """
+    moment = now or datetime.now(UTC)
+    current = load_calendar(CALENDAR) if CALENDAR.exists() else []
+    action, race = decide(moment, current)
+    if action in ("arm", "wait"):
+        say(f"refresh: {race.name} is near; leaving the calendar alone")
+        return 0
+    running = recorder_running()
+    if running:
+        say(f"refresh: a recorder is running ({running}); leaving the calendar alone")
+        return 0
+    try:
+        races = upcoming(moment)
+    except Exception as error:  # noqa: BLE001 - a failed fetch keeps what we have
+        say(f"refresh: could not fetch the schedule ({error}); keeping the calendar")
+        return 0
+    if not races:
+        say("refresh: no schedule with race times published yet")
+        return 0
+    if not calendar_changed(current, races, moment):
+        say(f"refresh: calendar current, next race {races[0].name} {races[0].local:%d %b}")
+        return 0
+    first = races[0]
+    summary = f"{len(races)} races, the next {first.name} on {first.local:%a %d %b %H:%M}"
+    if dry_run_only:
+        say(f"refresh: would reschedule: {summary}")
+        return 0
+    python = interpreter()
+    if python is None or not schedule_races(races, moment, python):
+        notify("Pitwall - calendar NOT updated", "The race job could not be reloaded. See the log.")
+        return 1
+    say(f"refresh: rescheduled {summary}")
+    notify("Pitwall - calendar updated", f"Scheduled {summary}.")
+    return 0
+
+
 def uninstall() -> int:
-    subprocess.run(["/bin/launchctl", "bootout", f"gui/{os.getuid()}/{LABEL}"], capture_output=True)
-    if PLIST.exists():
-        PLIST.unlink()
-    print(f"removed {LABEL}")
+    for label, plist in ((LABEL, PLIST), (REFRESH_LABEL, REFRESH_PLIST)):
+        subprocess.run(
+            ["/bin/launchctl", "bootout", f"gui/{os.getuid()}/{label}"], capture_output=True
+        )
+        if plist.exists():
+            plist.unlink()
+        print(f"removed {label}")
     return 0
 
 
 def status() -> int:
-    loaded = subprocess.run(
-        ["/bin/launchctl", "print", f"gui/{os.getuid()}/{LABEL}"], capture_output=True, text=True
-    )
-    print(f"launchd job {LABEL}: {'loaded' if loaded.returncode == 0 else 'NOT LOADED'}")
+    loaded = {}
+    for label in (LABEL, REFRESH_LABEL):
+        check = subprocess.run(
+            ["/bin/launchctl", "print", f"gui/{os.getuid()}/{label}"],
+            capture_output=True,
+            text=True,
+        )
+        loaded[label] = check.returncode == 0
+        print(f"launchd job {label}: {'loaded' if loaded[label] else 'NOT LOADED'}")
     if not CALENDAR.exists():
         print("no calendar file; run --install")
         return 1
     now = datetime.now(UTC)
-    print(f"\n{'race':<28}{'starts (local)':<20}fires at")
-    for race in load_calendar():
-        if race.start <= now:
-            continue
-        when = ", ".join(f"{t:%a %H:%M}" for t in firings(race))
-        print(f"{race.name:<28}{race.local:%a %d %b %H:%M}    {when}")
+    ahead = [race for race in load_calendar() if race.start > now]
+    if not ahead:
+        print(
+            "\nno races ahead in the calendar; the Monday refresh adds next season's when published"
+        )
+    else:
+        print(f"\n{'race':<28}{'starts (local)':<20}fires at")
+        for race in ahead:
+            when = ", ".join(f"{t:%a %H:%M}" for t in firings(race))
+            print(f"{race.name:<28}{race.local:%a %d %b %H:%M}    {when}")
     print(f"\nlog: {LOG}")
-    return 0 if loaded.returncode == 0 else 1
+    return 0 if all(loaded.values()) else 1
 
 
 def main() -> int:
@@ -630,12 +766,16 @@ def main() -> int:
     group.add_argument("--uninstall", action="store_true")
     group.add_argument("--status", action="store_true")
     group.add_argument("--fire", action="store_true", help="what launchd runs")
+    group.add_argument(
+        "--refresh", action="store_true", help="what the weekly job runs: reschedule if changed"
+    )
     group.add_argument("--print-start", type=int, metavar="ROUND", help=argparse.SUPPRESS)
     parser.add_argument("--now", help="pretend it is this ISO time (with --fire --dry-run)")
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="with --fire: decide, notify and run the launcher's dry run, but start nothing",
+        help="with --fire: decide, notify and run the launcher's dry run, but start nothing; "
+        "with --refresh: say what would change",
     )
     args = parser.parse_args()
 
@@ -645,6 +785,8 @@ def main() -> int:
         return uninstall()
     if args.status:
         return status()
+    if args.refresh:
+        return refresh(dry_run_only=args.dry_run)
     if args.print_start is not None:
         season = datetime.now().year
         for race in fetch_schedule(season):

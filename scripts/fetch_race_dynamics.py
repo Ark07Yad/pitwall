@@ -55,6 +55,7 @@ import pandas as pd  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_pit_loss import drop_penalised, is_rate_limit, penalised_stops  # noqa: E402
+from recorded_races import load_race  # noqa: E402
 
 # Within this of the car ahead at the line is following: inside the range where
 # a pass is on, and where the simulation pins a car that fails one.
@@ -259,8 +260,7 @@ def stop_losses(frame: pd.DataFrame) -> dict[str, list[float]]:
 
 
 def collect(season: int, rnd: int) -> tuple[dict[str, Any], dict[str, Any]] | None:
-    session = fastf1.get_session(season, rnd, "R")
-    session.load(telemetry=False, weather=False, messages=True)
+    session = load_race(season, rnd, messages=True)
     laps = session.laps
     if laps is None or laps.empty:
         return None

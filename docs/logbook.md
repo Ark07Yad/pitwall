@@ -4,6 +4,58 @@ Running notes on what was built, what broke, and what the data taught me.
 
 ---
 
+## 2026-12-08 — The archive closed, and the calendar that ran out
+
+**The task was mechanical: put 2027 in the calendar and refit the history on the full 2026
+season.** Neither could be done as planned.
+
+**The calendar.** `race_calendar.json` ended at Abu Dhabi, and `--install` only looked at the
+current year, so run in December it found nothing to schedule. The 2027 calendar was announced in
+September, but no source FastF1 reads has its session times yet, and typing 24 start times from
+press coverage is how a race gets armed at the wrong hour. So the job now keeps its own calendar. A
+second launchd agent runs `--refresh` every Monday at 10:00: it fetches the schedule and, if a race
+was added, dropped or moved, rewrites the calendar and reloads the race job. Once a season is over
+it looks at the next. It will not reload the race job within twelve hours of a race or while
+anything is recording, because reloading an agent kills the process it started, and that may be
+the recorder. Re-running `--install` each season was the same remembering this job was written to
+remove. A test caught one bug before it shipped: `load_calendar(path=CALENDAR)` binds its default
+when Python defines the function, so the refresh read the real calendar rather than the test's.
+
+**The refit.** Rounds 15–23 were never cached: their folders under `cache/2026/` were empty. Loading
+one gave 401 on every file. F1 put its timing archive behind an F1TV login in October, 2025 races
+included; FastF1 3.9 added the sign-in. A login is not something to automate here. But six of those
+nine races were recorded live, and a recording is the feed the archive is built from.
+`recorded_races.py` converts SignalR frames into FastF1's `[topic, data, timestamp]` lines and loads
+them as `livedata`. Three things went wrong before it agreed with the archive:
+
+- FastF1 takes the session start from the first line mentioning both `SessionStatus` and `Started`.
+  In a recording, that line is the pre-race snapshot, which reads `"Started": "Inactive"`. A
+  subclass reads it from the `SessionData` status series, as the archive does.
+- FastF1 caches by race, not by source. The first "perfect match" was the cache answering for the
+  recording. With an empty cache the recording failed to load at all, so recordings now load with
+  the cache disabled, which also keeps them from being written into it as if they were the archive.
+- A reconnect resends the whole state. FastF1 read `InPit: false` for every car as a pit exit: 18
+  of them on lap 40 at Zandvoort. Dropping the resent snapshot was worse, at 128 wrong lap times,
+  because it is also what restores what the socket missed. Cutting it to what the feed had not
+  already said (`Known`) gave all 1,368 laps identical on eight columns.
+
+The completeness check first counted blank lap times and flagged four races. They were safety-car
+laps, and the archive leaves those blank too. Missing lap rows, the real sign of a gap, number zero
+in all six.
+
+**What the refit changed.** Seven races were added to every history file (Austin and Qatar have no
+usable source). The rival model moved from 95 races and 3,128 stops to 99 and 3,256, and its odds
+moved by less than their intervals. Abu Dhabi had changed its `Location` from "Yas Island" to "Yas
+Marina", which would have split its history. `circuit_aliases.py` now reads recordings and reports
+renames (same `Circuit.Key`, different name) itself; it re-derived the two renames already in the
+table and found this one. Degradation lost a scale at Las Vegas (its fit is negative with 2026
+added) and moved Baku from 0.92× to 0.65×. Kuala Lumpur is excluded as 9% wet. On the season
+benchmark nothing moved outside noise. Seven of the scored races are now in the fit, so that run
+is a check that nothing broke, not evidence of a gain.
+
+**What it means for next season.** A race that is not recorded can no longer be rebuilt. The lid
+warning (the open item 4) has gone from a convenience to the only line of defence.
+
 ## 2026-12-07 (afternoon) — Rivals never stopped
 
 **The task was to measure two hand-set rival numbers, and measuring them found that neither was
